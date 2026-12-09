@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -21,7 +23,7 @@ android {
     signingConfigs {
         // Fork (Frodo): własny klucz z keystore.properties (gitignored).
         // Fallback do klucza upstream tylko do dev buildów bez własnego klucza.
-        val keystoreProps = java.util.Properties().apply {
+        val keystoreProps = Properties().apply {
             val f = rootProject.file("keystore.properties")
             if (f.exists()) f.inputStream().use { load(it) }
         }
