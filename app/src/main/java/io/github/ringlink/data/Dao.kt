@@ -111,6 +111,10 @@ interface RingDao {
     @Query("SELECT MAX(counter) FROM epochs WHERE ringId = :ringId")
     suspend fun newestCounter(ringId: String): Long?
 
+    /** Najświeższe tętno z epok dla widżetu (W1); counter → czas przez kotwicę. */
+    @Query("SELECT counter, heartRate FROM epochs WHERE ringId = :ringId AND heartRate IS NOT NULL ORDER BY counter DESC LIMIT 1")
+    suspend fun latestHeartRate(ringId: String): PulseEpoch?
+
     @Query("SELECT * FROM device_state WHERE ringId = :ringId ORDER BY recordedAt DESC LIMIT 1")
     fun latestDeviceState(ringId: String): Flow<DeviceStateEntity?>
 

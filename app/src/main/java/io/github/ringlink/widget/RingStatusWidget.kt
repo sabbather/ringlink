@@ -21,6 +21,7 @@ import android.widget.RemoteViews
 import io.github.ringlink.L
 import io.github.ringlink.R
 import io.github.ringlink.ble.RingService
+import io.github.ringlink.protocol.LiveMode
 import io.github.ringlink.data.RingDatabase
 import io.github.ringlink.data.Settings
 import io.github.ringlink.ui.MainActivity
@@ -49,6 +50,8 @@ class RingStatusWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_REFRESH) {
             RingService.refresh(context, "widget")
+            // "↻" = zapytaj pierścienie teraz: odśwież stan i zmierz tętno na żądanie (D‑15).
+            RingService.measure(context, spo2 = false)
             request(context)
             return
         }
@@ -87,6 +90,9 @@ class RingStatusWidget : AppWidgetProvider() {
 
         /** How soon a change is drawn: changes come in bursts, and one redraw covers a burst. */
         private const val SETTLE_MS = 2_000L
+
+        /** A live HR reading this fresh is shown as current; older falls back to the latest epoch. */
+        private const val HR_STALE_MS = 15 * 60_000L
 
         /**
          * Ask for a redraw soon. A request made while one is pending is covered by it; the flag is
@@ -151,12 +157,20 @@ class RingStatusWidget : AppWidgetProvider() {
             val dao = RingDatabase.get(context).dao()
             // Only the service holds a link. Without it no ring is heard, however recent its row.
             val live = if (running) RingService.state.value else null
+            val now = System.currentTimeMillis()
+            // Live HR (D‑15): LastMeasurement nie niesie adresu pierścienia, więc świeży pomiar
+            // liczy się tylko dla pierścienia głównego; pozostałe pokazują ostatnią epokę.
+            val liveHr = live?.lastMeasurement
+                ?.takeIf { it.mode == LiveMode.HEART_RATE && now - it.at <= HR_STALE_MS }
+            val primary = settings.primaryAddress
             return settings.rings.take(ROWS.size).map { ring ->
                 val latest = dao.latestDeviceStateNow(ring.address)
                 val case = dao.latestCaseReading(ring.address)
                 val state = live?.ringOrNull(ring.address)
                 // Set only by a reading this run of the service has handled.
                 val judged = state?.skinTemp != null
+                val freshLive = if (ring.address.equals(primary, ignoreCase = true)) liveHr else null
+                val epochHr = dao.latestHeartRate(ring.address)
                 RingTile(
                     name = ring.shortName,
                     battery = latest?.batteryPercent ?: state?.battery,
@@ -169,6 +183,8 @@ class RingStatusWidget : AppWidgetProvider() {
                     casePercent = case?.caseBattery,
                     casePlugged = case?.caseCharging == true,
                     caseSeenAt = case?.recordedAt,
+                    hr = freshLive?.value ?: epochHr?.heartRate,
+                    hrAt = freshLive?.at ?: epochHr?.let { (it.counter + settings.epochAnchor) * 1000L },
                 )
             }
         }
@@ -203,7 +219,9 @@ class RingStatusWidget : AppWidgetProvider() {
                 v.setTextViewText(row.name, t.name)
                 v.setTextViewText(row.battery, RingTileText.battery(t))
                 setColor(context, v, row.battery, toneColor(RingTileText.tone(t, low, now)))
-                v.setTextViewText(row.status, RingTileText.status(t, now))
+                val status = RingTileText.status(t, now)
+                val hr = RingTileText.hr(t, now)
+                v.setTextViewText(row.status, if (hr == null) status else "$status · $hr")
                 val case = RingTileText.case(t, now)
                 v.setViewVisibility(row.case, if (case == null) View.GONE else View.VISIBLE)
                 v.setTextViewText(row.case, case ?: "")
@@ -235,6 +253,7 @@ class RingStatusWidget : AppWidgetProvider() {
                     line.append(battery, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
                 line.append("  ").append(RingTileText.status(t, now))
+                RingTileText.hr(t, now)?.let { line.append(" · ").append(it) }
                 RingTileText.case(t, now)?.let { line.append(" · ").append(it) }
                 v.setTextViewText(row.line, line)
             }

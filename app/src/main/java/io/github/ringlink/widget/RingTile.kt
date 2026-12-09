@@ -19,6 +19,9 @@ data class RingTile(
     val casePlugged: Boolean,
     /** When the case was last seen, through a ring docked in it. */
     val caseSeenAt: Long?,
+    /** Latest heart rate and when it was taken — live measure if fresh, else latest epoch. */
+    val hr: Int? = null,
+    val hrAt: Long? = null,
 )
 
 enum class BatteryTone { NORMAL, LOW, CHARGING, UNKNOWN }
@@ -62,6 +65,13 @@ object RingTileText {
         } else {
             "case was $percent% · ${ago(seen, now)}"
         }
+    }
+
+    /** Latest heart rate, with how fresh it is; null when there is none. */
+    fun hr(t: RingTile, now: Long): String? {
+        val value = t.hr ?: return null
+        val at = t.hrAt ?: return "$value bpm"
+        return "$value bpm · ${ago(at, now)}"
     }
 
     fun tone(t: RingTile, lowPercent: Int, now: Long): BatteryTone {

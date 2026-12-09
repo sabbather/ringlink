@@ -60,6 +60,12 @@ class RingTileTextTest {
         assertEquals(BatteryTone.LOW, RingTileText.tone(tile(battery = 5, seen = now - 3_600_000), 15, now))
     }
 
+    @Test fun `heart rate shows with its age, and stays hidden without one`() {
+        assertEquals("62 bpm", RingTileText.hr(tile().copy(hr = 62, hrAt = null), now))
+        assertEquals("62 bpm · 5 min ago", RingTileText.hr(tile().copy(hr = 62, hrAt = now - 5 * 60_000), now))
+        assertNull(RingTileText.hr(tile(), now))
+    }
+
     /** A heard ring turns silent by time alone; the widget must redraw at that moment. */
     @Test fun `the next change is when a heard ring goes quiet`() {
         val seen = now - 4 * 60_000
