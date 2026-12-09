@@ -86,7 +86,7 @@ object RingTileText {
 
     /**
      * When the words drawn now next change with nothing else happening: a heard ring going quiet,
-     * or a silent one's "… ago" moving on. Null when nothing is due to change.
+     * a silent one's "… ago" moving on, or the heart rate's age ticking over.
      */
     fun nextChange(tiles: List<RingTile>, now: Long): Long? = tiles.flatMap { t ->
         buildList {
@@ -94,6 +94,9 @@ object RingTileText {
             if (seen != null) {
                 if (heard(t, now)) add(seen + STALE_MS + 1_000) else add(maxOf(agoChanges(seen, now), now + AGO_STEP_MS))
             }
+            // Tętno ma podpis „N min ago" — musi się odświeżać co minutę, także gdy stoi.
+            val hr = t.hrAt
+            if (hr != null) add(minOf(hr + 60_000L, now + 60_000L))
             val caseSeen = t.caseSeenAt
             if (caseSeen != null && t.casePercent != null && !(heard(t, now) && t.docked)) {
                 add(maxOf(agoChanges(caseSeen, now), now + AGO_STEP_MS))

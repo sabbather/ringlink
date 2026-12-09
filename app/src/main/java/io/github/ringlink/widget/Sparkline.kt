@@ -21,8 +21,8 @@ import java.util.Locale
 object Sparkline {
 
     /** Rozdzielczość robocza; ImageView skaluje do rozmiaru widżetu. */
-    private const val W = 1000
-    private const val H = 460
+    private const val W = 880
+    private const val H = 400
 
     private const val LEFT = 118f     // miejsce na etykiety osi Y
     private const val RIGHT = 18f
@@ -37,7 +37,7 @@ object Sparkline {
         unit: String,
         decimals: Int = 0,
     ): Bitmap {
-        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.RGB_565)
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
         if (points.size < 2) return bmp
@@ -79,7 +79,8 @@ object Sparkline {
         // Etykiety X (3 znaczniki czasu).
         val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
         listOf(t0, (t0 + t1) / 2, t1).forEach { t ->
-            canvas.drawText(fmt.format(Date(t)), x(t), H - 26f, xText)
+            val tx = x(t).coerceIn(LEFT + 46f, W - RIGHT - 46f)
+            canvas.drawText(fmt.format(Date(t)), tx, H - 26f, xText)
         }
         canvas.drawLine(LEFT, H - BOTTOM + 6f, W - RIGHT, H - BOTTOM + 6f, grid)
 
@@ -114,4 +115,67 @@ object Sparkline {
 
     private fun format(v: Float, decimals: Int): String =
         if (decimals <= 0) v.toInt().toString() else String.format(Locale.US, "%.${decimals}f", v)
+
+    /**
+     * Wykres słupkowy z etykietami pod słupkami i skalą Y — dla czasu snu z 7 dni.
+     * RemoteViews nie zna słupków, więc rysujemy je tutaj.
+     */
+    fun renderBars(
+        labels: List<String>,
+        values: List<Float>,
+        color: Int,
+        unit: String,
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.TRANSPARENT)
+        if (values.isEmpty()) return bmp
+
+        val maxV = (values.max() * 1.15f).coerceAtLeast(1f)
+
+        fun y(v: Float) = TOP + (H - TOP - BOTTOM) * (1f - v / maxV)
+
+        val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = 0xFF9E9E9E.toInt()
+            alpha = 60
+            strokeWidth = 1.5f
+            style = Paint.Style.STROKE
+        }
+        val axisText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = 0xFF5F5C66.toInt()
+            textSize = 28f
+            textAlign = Paint.Align.RIGHT
+        }
+        val xText = Paint(axisText).apply { textAlign = Paint.Align.CENTER }
+
+        // Skala Y: 0, połowa, maksimum.
+        listOf(maxV, maxV / 2f, 0f).forEach { v ->
+            val yy = y(v)
+            canvas.drawLine(LEFT, yy, W - RIGHT, yy, grid)
+            canvas.drawText(format(v, 0) + unit, LEFT - 12f, yy + 10f, axisText)
+        }
+
+        val area = W - LEFT - RIGHT
+        val slot = area / values.size
+        val barW = slot * 0.58f
+        val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.FILL
+        }
+        values.forEachIndexed { i, v ->
+            val cx = LEFT + slot * (i + 0.5f)
+            val top = y(v)
+            canvas.drawRoundRect(
+                cx - barW / 2, top, cx + barW / 2, H - BOTTOM,
+                10f, 10f, bar,
+            )
+            // Wartość nad słupkiem, data pod osią.
+            canvas.drawText(format(v, 0), cx, top - 10f, xText)
+            labels.getOrNull(i)?.let {
+                canvas.drawText(it, cx.coerceIn(LEFT + 40f, W - RIGHT - 40f), H - 26f, xText)
+            }
+        }
+        canvas.drawLine(LEFT, H - BOTTOM + 6f, W - RIGHT, H - BOTTOM + 6f, grid)
+        return bmp
+    }
 }

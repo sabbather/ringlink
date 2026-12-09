@@ -39,6 +39,7 @@ import io.github.ringlink.health.SleepInput
 import io.github.ringlink.upload.Uploader
 import io.github.ringlink.upload.UploadWorker
 import io.github.ringlink.upload.flushPendingCoffee
+import io.github.ringlink.widget.RingStatusWidget
 import io.github.ringlink.watch.AlarmNotifier
 import io.github.ringlink.watch.CheckIn
 import io.github.ringlink.watch.WatchSettings
@@ -109,7 +110,8 @@ data class UiState(
     val uploadToken: String = "",
     val serverStatus: String? = null,
     val autoHrEnabled: Boolean = true,
-    val autoHrMinutes: Int = 15,
+    val autoHrMinutes: Int = 3,
+    val ringAlias: String = "",
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -364,6 +366,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     uploadToken = settings.uploadToken,
                     autoHrEnabled = settings.autoHrEnabled,
                     autoHrMinutes = settings.autoHrMinutes,
+                    ringAlias = settings.primaryAddress?.let { settings.aliasFor(it) } ?: "",
                 )
             }
         }
@@ -590,6 +593,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(autoHrMinutes = settings.autoHrMinutes) }
     }
 
+    /** Nazwa pierścienia widoczna w apce i na widżecie („FC42" → „FRODO"). */
+    fun setRingAlias(address: String?, alias: String) {
+        val target = address ?: settings.primaryAddress ?: return
+        settings.setAlias(target, alias)
+        _ui.update { it.copy(ringAlias = alias.trim()) }
+        RingStatusWidget.request(getApplication())
+    }
+
+    /** Wyłącz optymalizację baterii — inaczej system ubija usługę i tętno przestaje płynąć. */
+    fun requestBatteryExemption() {
+        val app = getApplication<Application>()
+        val pm = app.getSystemService(android.os.PowerManager::class.java)
+        if (pm?.isIgnoringBatteryOptimizations(app.packageName) == true) {
+            _ui.update { it.copy(serverStatus = "Optymalizacja baterii już wyłączona") }
+            return
+        }
+        runCatching {
+            app.startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:${app.packageName}"),
+                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure {
+            // Niektóre ROM-y nie mają tego ekranu — otwórz listę aplikacji.
+            runCatching {
+                app.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+    }
+
     /** Log kawy (fast path, W2b): zapis do bufora + próba natychmiastowej wysyłki. */
     fun logCoffee() {
         viewModelScope.launch {
@@ -693,8 +730,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun measureHeartRate() = RingService.measure(getApplication(), spo2 = false)
     fun startLive(minutes: Int) = RingService.startLive(getApplication(), minutes)
-    fun stopLive() = RingService.stopLive(getApplication())
-    fun measureSpo2() = RingService.measure(getApplication(), spo2 = true)
+    fun stopLive() = RingService.stopLive(getApplication())    fun measureSpo2() = RingService.measure(getApplication(), spo2 = true)
     fun findRing() = RingService.start(getApplication(), RingService.ACTION_FIND)
 
     private companion object {

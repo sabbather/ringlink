@@ -21,6 +21,8 @@ import android.widget.RemoteViews
 import io.github.ringlink.L
 import io.github.ringlink.R
 import io.github.ringlink.ble.RingService
+import io.github.ringlink.health.SleepDetector
+import io.github.ringlink.health.SleepInput
 import io.github.ringlink.protocol.LiveMode
 import io.github.ringlink.data.EpochEntity
 import io.github.ringlink.data.RingDatabase
@@ -100,13 +102,16 @@ class RingStatusWidget : AppWidgetProvider() {
         private const val CHART_HOURS = 12L
 
         /** Gotowe do wstawienia wykresy: wartości + podpis. */
-        /** Serie do wykresów: (czas w ms, wartość). */
+        /** Serie do wykresów: (czas w ms, wartość) oraz słupki snu. */
         private data class Charts(
             val hr: List<Pair<Long, Float>>,
             val spo2: List<Pair<Long, Float>>,
-            val rr: List<Pair<Long, Float>>,
+            val hrv: List<Pair<Long, Float>>,
+            val stress: List<Pair<Long, Float>>,
             val steps: List<Pair<Long, Float>>,
             val stepsTotal: Int,
+            val sleepLabels: List<String>,
+            val sleepHours: List<Float>,
         )
 
         /**
@@ -187,7 +192,7 @@ class RingStatusWidget : AppWidgetProvider() {
                 val freshLive = if (ring.address.equals(primary, ignoreCase = true)) liveHr else null
                 val epochHr = dao.latestHeartRate(ring.address)
                 RingTile(
-                    name = ring.shortName,
+                    name = settings.aliasFor(ring.address) ?: ring.shortName,
                     battery = latest?.batteryPercent ?: state?.battery,
                     connected = state?.connected == true,
                     charging = if (judged) state!!.onCharger else latest?.onCharger ?: false,
@@ -247,10 +252,11 @@ class RingStatusWidget : AppWidgetProvider() {
         }
 
         /**
-         * Serie do wykresów z ostatnich [CHART_HOURS] godzin.
+         * Serie do wykresów: 12 h metryk + 7 nocy snu.
          *
-         * Wszystko, co pierścień realnie mierzy: tętno, SpO₂, oddechy (epoki 0x4c) i kroki
-         * (deskryptory). Ciśnienia nie ma — producent je modeluje, nie mierzy (patrz docs).
+         * Wszystko, co pierścień realnie mierzy: tętno, SpO₂, HRV/RMSSD (epoki 0x4c), kroki
+         * (deskryptory). Stres to jawny wskaźnik z HRV+tętna (patrz [Stress]) — nie pomiar
+         * producenta. Ciśnienia nie ma na wire.
          */
         private suspend fun charts(context: Context, settings: Settings, now: Long): Charts? {
             val primary = settings.primaryAddress ?: return null
@@ -258,49 +264,113 @@ class RingStatusWidget : AppWidgetProvider() {
             val fromCounter = (now / 1000 - settings.epochAnchor) - CHART_HOURS * 3600
             val epochs = dao.epochsForRingSince(primary, fromCounter)
 
+            fun tsOf(counter: Long) = (counter + settings.epochAnchor) * 1000L
             fun series(sel: (EpochEntity) -> Int?): List<Pair<Long, Float>> =
-                epochs.mapNotNull { e ->
-                    sel(e)?.let { (e.counter + settings.epochAnchor) * 1000L to it.toFloat() }
-                }
+                epochs.mapNotNull { e -> sel(e)?.let { tsOf(e.counter) to it.toFloat() } }
 
             val hr = series { it.heartRate }
-            if (hr.size < 2) return null
             val spo2 = series { it.spo2 }
-            val rr = epochs.mapNotNull { e ->
-                e.respiratoryRate?.let { (e.counter + settings.epochAnchor) * 1000L to it.toFloat() }
+            val hrv = series { it.hrvRmssd }
+
+            // Stres liczony względem median własnego okna — porównujemy do siebie.
+            val hrMed = Stress.median(epochs.mapNotNull { it.heartRate })
+            val hrvMed = Stress.median(epochs.mapNotNull { it.hrvRmssd })
+            val stress = epochs.mapNotNull { e ->
+                Stress.score(e.heartRate, e.hrvRmssd, hrMed, hrvMed)?.let { tsOf(e.counter) to it.toFloat() }
             }
 
             val states = runCatching {
                 dao.deviceStatesSince(primary, now - CHART_HOURS * 3_600_000)
             }.getOrDefault(emptyList()).sortedBy { it.recordedAt }
 
-            // Kroki są licznikiem narastającym — rysujemy przyrost między odczytami.
             val steps = ArrayList<Pair<Long, Float>>()
             var total = 0
-            states.forEachIndexed { i, s ->
+            states.forEachIndexed { i, st ->
                 if (i == 0) return@forEachIndexed
-                val d = s.steps - states[i - 1].steps
+                val d = st.steps - states[i - 1].steps
                 if (d >= 0) {
-                    steps += s.recordedAt to d.toFloat()
+                    steps += st.recordedAt to d.toFloat()
                     total += d
                 }
             }
 
-            return Charts(hr, spo2, rr, steps, total)
+            val (sleepLabels, sleepHours) = sleepWeek(dao, primary, settings, now)
+            if (hr.size < 2 && sleepHours.isEmpty()) return null
+            return Charts(hr, spo2, hrv, stress, steps, total, sleepLabels, sleepHours)
+        }
+
+        /** Sen z ostatnich 7 nocy: słupki „godziny" z etykietą daty pobudki. */
+        private suspend fun sleepWeek(
+            dao: io.github.ringlink.data.RingDao,
+            ringId: String,
+            settings: Settings,
+            now: Long,
+        ): Pair<List<String>, List<Float>> {
+            val from = (now / 1000 - settings.epochAnchor) - 8 * 86_400L
+            val epochs = runCatching { dao.epochsForRingSince(ringId, from) }.getOrDefault(emptyList())
+            if (epochs.isEmpty()) return emptyList<String>() to emptyList()
+
+            val periods = SleepDetector.detect(
+                epochs.map { SleepInput(it.counter, it.heartRate, it.motionSum) },
+            )
+            val dayFmt = java.text.SimpleDateFormat("dd.MM", Locale.getDefault())
+            val byNight = linkedMapOf<String, Float>()      // klucz = data pobudki
+            periods.forEach { p ->
+                val wake = java.util.Date((p.endCounter + settings.epochAnchor) * 1000L)
+                if (wake.time > now) return@forEach
+                val hours = p.seconds / 3600f
+                if (hours < 1f) return@forEach
+                val key = dayFmt.format(wake)
+                byNight[key] = (byNight[key] ?: 0f) + hours
+            }
+            val last7 = byNight.entries.toList().takeLast(7)
+            return last7.map { it.key } to last7.map { it.value }
         }
 
         private fun applyCharts(context: Context, v: RemoteViews, charts: Charts?) {
             v.setViewVisibility(R.id.widget_charts, if (charts == null) View.GONE else View.VISIBLE)
             if (charts == null) return
 
+            // Sen: słupki z 7 nocy.
+            val sleepVisible = charts.sleepHours.size >= 2
+            v.setViewVisibility(R.id.chart_sleep_caption, if (sleepVisible) View.VISIBLE else View.GONE)
+            v.setViewVisibility(R.id.chart_sleep, if (sleepVisible) View.VISIBLE else View.GONE)
+            if (sleepVisible) {
+                val avg = charts.sleepHours.average()
+                v.setTextViewText(
+                    R.id.chart_sleep_caption,
+                    "Sen 7 dni · śr. " + String.format(Locale.US, "%.1f", avg) + " h",
+                )
+                v.setImageViewBitmap(
+                    R.id.chart_sleep,
+                    Sparkline.renderBars(
+                        charts.sleepLabels, charts.sleepHours, context.getColor(R.color.chart_sleep), "h",
+                    ),
+                )
+            }
+
             setChart(v, context, charts.hr, R.id.chart_hr_caption, R.id.chart_hr,
-                R.color.chart_hr, CHART_HOURS) { "HR" }
+                R.color.chart_hr, "HR", "")
             setChart(v, context, charts.spo2, R.id.chart_spo2_caption, R.id.chart_spo2,
-                R.color.chart_spo2, CHART_HOURS) { "SpO₂" }
-            setChart(v, context, charts.rr, R.id.chart_rr_caption, R.id.chart_rr,
-                R.color.chart_rr, CHART_HOURS) { "Oddechy" }
-            setChart(v, context, charts.steps, R.id.chart_steps_caption, R.id.chart_steps,
-                R.color.chart_steps, CHART_HOURS) { "Kroki ${charts.stepsTotal}" }
+                R.color.chart_spo2, "SpO₂", "%")
+            setChart(v, context, charts.hrv, R.id.chart_hrv_caption, R.id.chart_hrv,
+                R.color.chart_hrv, "HRV", " ms")
+            setChart(v, context, charts.stress, R.id.chart_stress_caption, R.id.chart_stress,
+                R.color.chart_stress, "Stres", "")
+            // Kroki: suma w podpisie, bez średniej (większość odczytów to zera).
+            val stepsVisible = charts.steps.size >= 2
+            v.setViewVisibility(R.id.chart_steps_caption, if (stepsVisible) View.VISIBLE else View.GONE)
+            v.setViewVisibility(R.id.chart_steps, if (stepsVisible) View.VISIBLE else View.GONE)
+            if (stepsVisible) {
+                v.setTextViewText(
+                    R.id.chart_steps_caption,
+                    "Kroki ${charts.stepsTotal} · ${CHART_HOURS} h",
+                )
+                v.setImageViewBitmap(
+                    R.id.chart_steps,
+                    Sparkline.render(charts.steps, context.getColor(R.color.chart_steps), "", 0),
+                )
+            }
         }
 
         /** Jeden blok: podpis z zakresem i średnią + bitmapa z osiami; blok bez danych ginie. */
@@ -311,30 +381,21 @@ class RingStatusWidget : AppWidgetProvider() {
             captionId: Int,
             imageId: Int,
             colorRes: Int,
-            hours: Long,
-            label: () -> String,
+            label: String,
+            unit: String,
         ) {
             val visible = points.size >= 2
             v.setViewVisibility(captionId, if (visible) View.VISIBLE else View.GONE)
             v.setViewVisibility(imageId, if (visible) View.VISIBLE else View.GONE)
             if (!visible) return
             val vals = points.map { it.second }
-            val unit = when (label().substringBefore(' ')) {
-                "SpO₂" -> "%"
-                "HR" -> ""
-                "Oddechy" -> "/min"
-                else -> ""
-            }
-            val decimals = if (label().startsWith("Oddechy")) 1 else 0
             val avg = vals.average()
-            val caption = "%s %s–%s%s · śr. %s%s (%d h)".format(
-                label(),
-                vals.min().toInt(), vals.max().toInt(), unit,
-                if (decimals > 0) String.format(Locale.US, "%.1f", avg) else avg.toInt().toString(),
-                unit, hours,
+            val caption = "%s %d–%d%s · śr. %d%s (%d h)".format(
+                label, vals.min().toInt(), vals.max().toInt(), unit,
+                avg.toInt(), unit, CHART_HOURS,
             )
             v.setTextViewText(captionId, caption)
-            v.setImageViewBitmap(imageId, Sparkline.render(points, context.getColor(colorRes), unit, decimals))
+            v.setImageViewBitmap(imageId, Sparkline.render(points, context.getColor(colorRes), unit, 0))
         }
 
         private fun compactViews(context: Context, tiles: List<RingTile>, low: Int, now: Long, running: Boolean): RemoteViews {

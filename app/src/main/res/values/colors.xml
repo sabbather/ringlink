@@ -8,4 +8,7 @@
     <color name="chart_steps">#2E7D32</color>
     <color name="chart_spo2">#1565C0</color>
     <color name="chart_rr">#6A1B9A</color>
+    <color name="chart_hrv">#EF6C00</color>
+    <color name="chart_stress">#AD1457</color>
+    <color name="chart_sleep">#283593</color>
 </resources>

@@ -29,6 +29,7 @@ import io.github.ringlink.protocol.EpochRecord
 import io.github.ringlink.protocol.Opcodes
 import io.github.ringlink.protocol.LiveMeasurement
 import io.github.ringlink.protocol.LiveMode
+import io.github.ringlink.upload.UploadWorker
 import io.github.ringlink.protocol.RecordSink
 import io.github.ringlink.protocol.RingClock
 import io.github.ringlink.protocol.SyncSession
@@ -291,7 +292,8 @@ class RingService : Service() {
         if (settings.lowBatteryWarned(address)) return
 
         settings.setLowBatteryWarned(address, true)
-        val name = settings.rings.firstOrNull { it.address == address }?.shortName ?: address
+        val name = settings.aliasFor(address)
+            ?: settings.rings.firstOrNull { it.address == address }?.shortName ?: address
         L.i("low battery on $name: $percent%")
         notifyLowBattery(address, name, percent)
     }
@@ -324,7 +326,8 @@ class RingService : Service() {
                 it.copy(caseLastPercent = casePercent, caseLastSeenAt = System.currentTimeMillis())
             }
         }
-        val name = settings.rings.firstOrNull { it.address == address }?.shortName ?: address
+        val name = settings.aliasFor(address)
+            ?: settings.rings.firstOrNull { it.address == address }?.shortName ?: address
         // A notice is about a moment. Once that has passed — the ring taken off the charger, the
         // case plugged in — it would only go on saying something no longer true.
         val caseFine = casePercent != null &&
@@ -895,6 +898,8 @@ class RingService : Service() {
                 state.value = state.value.copy(syncing = false)
             }
         }
+        // Noc jest już w bazie — niech sama pojedzie na serwer (bez „Upload now").
+        UploadWorker.afterSync(this)
     }
 
     /**

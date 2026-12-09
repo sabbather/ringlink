@@ -66,7 +66,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         private const val NAME = "ringlink-daily-upload"
 
         fun schedule(context: Context) {
-            val request = PeriodicWorkRequestBuilder<UploadWorker>(24, TimeUnit.HOURS)
+            val request = PeriodicWorkRequestBuilder<UploadWorker>(3, TimeUnit.HOURS)
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -74,13 +74,29 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                         .build(),
                 )
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
-                .setInitialDelay(1, TimeUnit.HOURS)
+                .setInitialDelay(10, TimeUnit.MINUTES)
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 NAME,
                 ExistingPeriodicWorkPolicy.KEEP,
                 request,
             )
+        }
+
+        /**
+         * Upload po udanym syncu — żeby poranny drain sam wypchnął noc bez czekania na cykl.
+         * Kilka minut zwłoki, żeby dane z syncu na pewno były już w bazie.
+         */
+        fun afterSync(context: Context) {
+            val request = OneTimeWorkRequestBuilder<UploadWorker>()
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .build(),
+                )
+                .setInitialDelay(2, TimeUnit.MINUTES)
+                .build()
+            WorkManager.getInstance(context).enqueue(request)
         }
 
         /** Jednorazowy upload na żądanie (przycisk „Upload now" w W3‑min). */

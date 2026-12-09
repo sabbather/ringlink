@@ -3,6 +3,9 @@
     <string name="widget_description">Rings and their charging cases: charge, charging, worn</string>
     <string name="widget_refresh">Ask the rings for their state now</string>
     <string name="widget_chart_hr">Heart rate over the last hours</string>
+    <string name="widget_chart_sleep">Sleep per night, last seven nights</string>
+    <string name="widget_chart_hrv">Heart-rate variability over the last hours</string>
+    <string name="widget_chart_stress">Stress score over the last hours</string>
     <string name="widget_chart_other">Steps or blood oxygen over the last hours</string>
     <string name="widget_chart_spo2">Blood oxygen over the last hours</string>
     <string name="widget_chart_rr">Breathing rate over the last hours</string>

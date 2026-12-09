@@ -1,18 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Panele wykresów pod listą pierścieni. Każdy: podpis + duży wykres z osiami.
-     Bloki bez danych są ukrywane przez apkę. -->
+<!-- Panele widżetu: sen 7 dni + wykresy z 12 h. Bloki bez danych są ukrywane przez apkę. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_charts"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="10dp"
+    android:layout_marginTop="8dp"
     android:orientation="vertical"
     android:visibility="gone">
+
+    <TextView
+        android:id="@+id/chart_sleep_caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:textColor="@color/widget_text"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <ImageView
+        android:id="@+id/chart_sleep"
+        android:layout_width="match_parent"
+        android:layout_height="120dp"
+        android:adjustViewBounds="true"
+        android:contentDescription="@string/widget_chart_sleep"
+        android:scaleType="fitXY" />
 
     <TextView
         android:id="@+id/chart_hr_caption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
         android:maxLines="1"
         android:textColor="@color/widget_text"
         android:textSize="13sp"
@@ -21,7 +38,7 @@
     <ImageView
         android:id="@+id/chart_hr"
         android:layout_width="match_parent"
-        android:layout_height="150dp"
+        android:layout_height="120dp"
         android:adjustViewBounds="true"
         android:contentDescription="@string/widget_chart_hr"
         android:scaleType="fitXY" />
@@ -30,7 +47,7 @@
         android:id="@+id/chart_spo2_caption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:maxLines="1"
         android:textColor="@color/widget_text"
         android:textSize="13sp"
@@ -39,34 +56,52 @@
     <ImageView
         android:id="@+id/chart_spo2"
         android:layout_width="match_parent"
-        android:layout_height="130dp"
+        android:layout_height="110dp"
         android:adjustViewBounds="true"
         android:contentDescription="@string/widget_chart_spo2"
         android:scaleType="fitXY" />
 
     <TextView
-        android:id="@+id/chart_rr_caption"
+        android:id="@+id/chart_hrv_caption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:maxLines="1"
         android:textColor="@color/widget_text"
         android:textSize="13sp"
         android:textStyle="bold" />
 
     <ImageView
-        android:id="@+id/chart_rr"
+        android:id="@+id/chart_hrv"
         android:layout_width="match_parent"
-        android:layout_height="130dp"
+        android:layout_height="110dp"
         android:adjustViewBounds="true"
-        android:contentDescription="@string/widget_chart_rr"
+        android:contentDescription="@string/widget_chart_hrv"
+        android:scaleType="fitXY" />
+
+    <TextView
+        android:id="@+id/chart_stress_caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:maxLines="1"
+        android:textColor="@color/widget_text"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <ImageView
+        android:id="@+id/chart_stress"
+        android:layout_width="match_parent"
+        android:layout_height="110dp"
+        android:adjustViewBounds="true"
+        android:contentDescription="@string/widget_chart_stress"
         android:scaleType="fitXY" />
 
     <TextView
         android:id="@+id/chart_steps_caption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:maxLines="1"
         android:textColor="@color/widget_text"
         android:textSize="13sp"
@@ -75,7 +110,7 @@
     <ImageView
         android:id="@+id/chart_steps"
         android:layout_width="match_parent"
-        android:layout_height="130dp"
+        android:layout_height="100dp"
         android:adjustViewBounds="true"
         android:contentDescription="@string/widget_chart_steps"
         android:scaleType="fitXY" />

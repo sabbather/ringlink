@@ -140,7 +140,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     ui.rings.forEach { ring ->
                         val live = service.rings.firstOrNull { it.address == ring.address }
                         RingRow(
-                            title = ring.shortName,
+                            title = ui.ringAlias.takeIf { it.isNotBlank() } ?: ring.shortName,
                             connected = live?.connected == true,
                             battery = live?.battery,
                             onCharger = live?.onCharger == true,
@@ -161,6 +161,13 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 }
 
                 Text("Add a ring", style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(
+                    value = ui.ringAlias,
+                    onValueChange = { vm.setRingAlias(null, it) },
+                    label = { Text("Ring name (e.g. FRODO)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 ui.candidates.forEach { candidate ->
                     OutlinedButton(onClick = { vm.addRing(candidate) }, Modifier.fillMaxWidth()) {
                         Text("${candidate.name}  (paired)")
@@ -293,11 +300,11 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Every ${ui.autoHrMinutes} min", Modifier.weight(1f))
                     OutlinedButton(
-                        onClick = { vm.setAutoHrMinutes(ui.autoHrMinutes - 5) },
-                        enabled = ui.autoHrMinutes > 5,
+                        onClick = { vm.setAutoHrMinutes(ui.autoHrMinutes - 1) },
+                        enabled = ui.autoHrMinutes > 2,
                     ) { Text("−") }
                     OutlinedButton(
-                        onClick = { vm.setAutoHrMinutes(ui.autoHrMinutes + 5) },
+                        onClick = { vm.setAutoHrMinutes(ui.autoHrMinutes + 1) },
                         enabled = ui.autoHrMinutes < 120,
                     ) { Text("+") }
                 }
@@ -314,6 +321,15 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     OutlinedButton(onClick = { vm.startLive(15) }) { Text("15 min") }
                     OutlinedButton(onClick = { vm.stopLive() }) { Text("Stop") }
                 }
+                OutlinedButton(onClick = { vm.requestBatteryExemption() }, Modifier.fillMaxWidth()) {
+                    Text("Wyłącz optymalizację baterii")
+                }
+                Text(
+                    "Huawei i podobne ROM-y usypiają usługi w tle — wtedy tętno na widżecie " +
+                        "się nie odświeża i noc może się nie zsynchronizować. Wyłączenie " +
+                        "optymalizacji dla RingLink temu zapobiega.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Text(
                     "Live mode samples the pulse about every 2 s — that is the ring's own " +
                         "limit, and it cannot be pushed faster. It runs in 30 s sessions with " +

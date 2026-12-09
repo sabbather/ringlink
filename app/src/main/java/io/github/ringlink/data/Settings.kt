@@ -222,10 +222,19 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_HR, true)
         set(v) = prefs.edit { putBoolean(KEY_AUTO_HR, v) }
 
-    /** Co ile minut auto-pomiar (D-15: 10–15 min; dopuszczamy 5–120). */
+    /** Co ile minut auto-pomiar (pierścień próbkuje HR co ~2,5 min; domyślnie 2). */
     var autoHrMinutes: Int
-        get() = prefs.getInt(KEY_AUTO_HR_MIN, 15)
-        set(v) = prefs.edit { putInt(KEY_AUTO_HR_MIN, v.coerceIn(5, 120)) }
+        get() = prefs.getInt(KEY_AUTO_HR_MIN, 2)
+        set(v) = prefs.edit { putInt(KEY_AUTO_HR_MIN, v.coerceIn(1, 120)) }
+
+    // --- nazwa pierścienia (alias użytkownika) --------------------------------------------
+
+    /** Nazwa nadana przez użytkownika („FC42" → „FRODO"); null = domyślna z BLE. */
+    fun aliasFor(address: String): String? =
+        prefs.getString(KEY_ALIAS + address.uppercase(), null)?.takeIf { it.isNotBlank() }
+
+    fun setAlias(address: String, alias: String) =
+        prefs.edit { if (alias.isBlank()) remove(KEY_ALIAS + address.uppercase()) else putString(KEY_ALIAS + address.uppercase(), alias.trim()) }
 
     companion object {
         const val FILE = "ringlink"
@@ -262,5 +271,6 @@ class Settings(context: Context) {
         const val KEY_LAST_UPLOADED_SPORT = "last_uploaded_sport_"
         const val KEY_AUTO_HR = "auto_hr_enabled"
         const val KEY_AUTO_HR_MIN = "auto_hr_minutes"
+        const val KEY_ALIAS = "ring_alias_"
     }
 }
