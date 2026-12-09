@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"
         android:maxSdkVersion="30" />
 
+    <!-- Upload to the user's own LAN server (Frodo); the app has no other network use. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- connectedDevice is the one Bluetooth-relevant service type with no runtime cap. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />

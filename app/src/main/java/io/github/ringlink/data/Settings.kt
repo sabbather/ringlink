@@ -182,6 +182,34 @@ class Settings(context: Context) {
         return if (from <= to) hour in from until to else hour >= from || hour < to
     }
 
+    // --- upload do własnego serwera (Frodo) ------------------------------------------------
+
+    /**
+     * Adres endpointu `POST /ingest` na własnym serwerze LAN (np. `http://192.168.1.10:8100`).
+     * Pusty = upload wyłączony.
+     */
+    var uploadEndpoint: String
+        get() = prefs.getString(KEY_UPLOAD_ENDPOINT, "") ?: ""
+        set(v) = prefs.edit { putString(KEY_UPLOAD_ENDPOINT, v) }
+
+    /**
+     * Token Bearer do endpointu. To token LAN o niskiej wrażliwości (zamknięta sieć), więc leży
+     * w zwykłych prefs razem z resztą ustawień — w przeciwieństwie do klucza podpisu APK.
+     */
+    var uploadToken: String
+        get() = prefs.getString(KEY_UPLOAD_TOKEN, "") ?: ""
+        set(v) = prefs.edit { putString(KEY_UPLOAD_TOKEN, v) }
+
+    /** Ostatni potwierdzony przez serwer counter epok dla danego pierścienia (P4). */
+    fun lastUploadedCounter(ringId: String): Long = prefs.getLong(KEY_LAST_UPLOADED + ringId, 0)
+    fun setLastUploadedCounter(ringId: String, counter: Long) =
+        prefs.edit { putLong(KEY_LAST_UPLOADED + ringId, counter) }
+
+    /** Ostatni potwierdzony przez serwer `recordedAt` deskryptora dla danego pierścienia. */
+    fun lastUploadedStateAt(ringId: String): Long = prefs.getLong(KEY_LAST_UPLOADED_STATE + ringId, 0)
+    fun setLastUploadedStateAt(ringId: String, at: Long) =
+        prefs.edit { putLong(KEY_LAST_UPLOADED_STATE + ringId, at) }
+
     companion object {
         const val FILE = "ringlink"
         const val KEY_RINGS = "rings"
@@ -210,5 +238,9 @@ class Settings(context: Context) {
         const val KEY_MUTED = "muted_packages"
         const val KEY_QUIET_FROM = "quiet_from"
         const val KEY_QUIET_TO = "quiet_to"
+        const val KEY_UPLOAD_ENDPOINT = "upload_endpoint"
+        const val KEY_UPLOAD_TOKEN = "upload_token"
+        const val KEY_LAST_UPLOADED = "last_uploaded_counter_"
+        const val KEY_LAST_UPLOADED_STATE = "last_uploaded_state_"
     }
 }
