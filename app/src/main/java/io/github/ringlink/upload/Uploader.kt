@@ -1,7 +1,9 @@
 package io.github.ringlink.upload
 
+import io.github.ringlink.L
 import io.github.ringlink.data.DeviceStateEntity
 import io.github.ringlink.data.EpochEntity
+import io.github.ringlink.data.RingDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -128,6 +130,42 @@ class Uploader(private val endpoint: String, private val token: String) {
             conn.disconnect()
         }
     }
+
+    /** Wysyła pojedynczy log kawy. Rzuca przy błędzie — bufor w forku ponowi. */
+    suspend fun coffee(ts: Long, doseMg: Int?) = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("ts", ts).apply { doseMg?.let { put("dose_mg", it) } }.toString()
+        val conn = (URL(endpoint.trimEnd('/') + "/coffee").openConnection() as HttpURLConnection)
+        try {
+            conn.requestMethod = "POST"
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.doOutput = true
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 30_000
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            if (code !in 200..299) error("coffee HTTP $code")
+        } finally {
+            conn.disconnect()
+        }
+    }
+}
+
+/** Wysyła zalogowane kawy z bufora i usuwa te, które poszły. Zatrzymuje się na pierwszym błędzie. */
+suspend fun flushPendingCoffee(dao: RingDao, uploader: Uploader) {
+    val pending = dao.pendingCoffee()
+    if (pending.isEmpty()) return
+    val sent = ArrayList<Long>()
+    for (c in pending) {
+        try {
+            uploader.coffee(c.ts, c.doseMg)
+            sent += c.id
+        } catch (t: Throwable) {
+            L.e("coffee send failed", t)
+            break
+        }
+    }
+    if (sent.isNotEmpty()) dao.deleteCoffee(sent)
 }
 
 private fun JSONObject?.longOrNull(key: String): Long? {

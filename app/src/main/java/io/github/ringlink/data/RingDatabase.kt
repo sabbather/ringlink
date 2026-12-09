@@ -14,8 +14,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DeviceStateEntity::class,
         StepQuarterEntity::class,
         WeatherHourEntity::class,
+        PendingCoffeeEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class RingDatabase : RoomDatabase() {
@@ -35,6 +36,7 @@ abstract class RingDatabase : RoomDatabase() {
                 MIGRATION_3_4,
                 migrateToStepQuarters(Settings(context)),
                 migrateToWear(Settings(context)),
+                MIGRATION_6_7,
             )
                 .build()
                 .also { instance = it }
@@ -65,6 +67,16 @@ abstract class RingDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE device_state ADD COLUMN caseBattery INTEGER")
                 db.execSQL("ALTER TABLE device_state ADD COLUMN caseCharging INTEGER")
+            }
+        }
+
+        /** Bufor logów kawy, żeby nie ginęły bez sieci (W2b). */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `pending_coffee` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`ts` INTEGER NOT NULL, `doseMg` INTEGER NOT NULL)",
+                )
             }
         }
 

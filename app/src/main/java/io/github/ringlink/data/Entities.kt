@@ -2,6 +2,7 @@ package io.github.ringlink.data
 
 import androidx.room.Entity
 import androidx.room.Index
+import androidx.room.PrimaryKey
 
 /**
  * One 2.5-minute epoch drained from the ring.
@@ -109,6 +110,14 @@ data class WeatherHourEntity(
     val hourStart: Long,
     val tempC: Double,
     val receivedAt: Long,
+)
+
+/** Zalogowana kawa czekająca na wysyłkę na serwer — bufor, żeby log nie ginął bez sieci (W2b). */
+@Entity(tableName = "pending_coffee")
+data class PendingCoffeeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val ts: Long,
+    val doseMg: Int,
 )
 
 /** An epoch's counter and whether the ring measured a pulse in it. */

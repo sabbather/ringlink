@@ -31,11 +31,13 @@ import io.github.ringlink.data.RingRepository
 import io.github.ringlink.data.Settings
 import io.github.ringlink.data.DeviceStateEntity
 import io.github.ringlink.data.EpochEntity
+import io.github.ringlink.data.PendingCoffeeEntity
 import io.github.ringlink.data.Summary
 import io.github.ringlink.health.HealthExporter
 import io.github.ringlink.health.SleepDetector
 import io.github.ringlink.health.SleepInput
 import io.github.ringlink.upload.Uploader
+import io.github.ringlink.upload.flushPendingCoffee
 import io.github.ringlink.watch.AlarmNotifier
 import io.github.ringlink.watch.CheckIn
 import io.github.ringlink.watch.WatchSettings
@@ -563,6 +565,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Log kawy (fast path, W2b): zapis do bufora + próba natychmiastowej wysyłki. */
+    fun logCoffee() {
+        viewModelScope.launch {
+            val dao = RingDatabase.get(getApplication()).dao()
+            dao.insertCoffee(PendingCoffeeEntity(ts = System.currentTimeMillis(), doseMg = COFFEE_DOSE_MG))
+            val endpoint = settings.uploadEndpoint
+            val token = settings.uploadToken
+            if (endpoint.isNotBlank() && token.isNotBlank()) {
+                flushPendingCoffee(dao, Uploader(endpoint, token))
+            }
+            _ui.update { it.copy(serverStatus = "Kawa zapisana") }
+        }
+    }
+
     fun connect() = RingService.start(getApplication())
     fun syncNow() = RingService.start(getApplication(), RingService.ACTION_SYNC)
     fun testBuzz() = RingService.start(getApplication(), RingService.ACTION_BUZZ)
@@ -657,6 +673,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val SCAN_MILLIS = 20_000L
         const val DAY_SECONDS = 24 * 3600L
+        const val COFFEE_DOSE_MG = 80
     }
 
     private fun hasNotificationAccess(context: Context): Boolean {

@@ -227,6 +227,15 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 )
             }
 
+            SectionCard("Coffee") {
+                Button(onClick = { vm.logCoffee() }, Modifier.fillMaxWidth()) { Text("Kawa teraz") }
+                Text(
+                    "Zapisuje czas wypicia kawy (domyślnie 80 mg) i wysyła na serwer do liczenia " +
+                        "okna kawowego. Log trafia do lokalnego bufora i nie ginie bez sieci.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
             SectionCard("Data") {
                 Text("${ui.storedEpochs} records stored locally")
                 Text("${ui.pendingExport} waiting to export")

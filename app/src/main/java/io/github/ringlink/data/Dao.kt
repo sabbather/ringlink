@@ -314,6 +314,17 @@ interface RingDao {
         deleteStepQuarters(ringId, from, to)
         if (rows.isNotEmpty()) insertStepQuarters(rows)
     }
+
+    // --- pending coffee (W2b) ----------------------------------------------------------------
+
+    @Insert
+    suspend fun insertCoffee(row: PendingCoffeeEntity): Long
+
+    @Query("SELECT * FROM pending_coffee ORDER BY id")
+    suspend fun pendingCoffee(): List<PendingCoffeeEntity>
+
+    @Query("DELETE FROM pending_coffee WHERE id IN (:ids)")
+    suspend fun deleteCoffee(ids: List<Long>)
 }
 
 /** Aggregate over a window, computed in SQL so the UI never walks the whole table. */

@@ -54,6 +54,8 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 return Result.retry()
             }
         }
+        // W2b: resztki logów kawy z bufora, których nie wysłał fast path.
+        flushPendingCoffee(dao, uploader)
         return Result.success()
     }
 
