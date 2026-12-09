@@ -693,7 +693,7 @@ class RingService : Service() {
                 if (liveActive) continue
                 if (measuring.isLocked || syncing.isLocked) continue
                 val now = System.currentTimeMillis()
-                if (now - lastAutoHrAt < s.autoHrMinutes * 60_000L) continue
+                if (now - lastAutoHrAt < s.autoHrSeconds * 1000L) continue
 
                 val worn = s.rings.firstOrNull { ring ->
                     clientFor(ring.address).isConnected &&

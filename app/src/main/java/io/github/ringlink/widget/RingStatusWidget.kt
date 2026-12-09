@@ -151,8 +151,11 @@ class RingStatusWidget : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, RingStatusWidget::class.java))
             if (ids.isEmpty()) return@withLock null
-            // Nobody is looking. The screen coming on asks for a redraw, and for fresh state.
-            if (!force && !context.getSystemService(PowerManager::class.java).isInteractive) return@withLock null
+            // Nikt nie patrzy (ekran zgaszony): nie rysujemy, ale nie gubimy też żądania —
+            // wracamy z terminem ponowienia, więc świeży pomiar trafi na ekran po odblokowaniu.
+            if (!force && !context.getSystemService(PowerManager::class.java).isInteractive) {
+                return@withLock System.currentTimeMillis() + 20_000L
+            }
             val now = System.currentTimeMillis()
             val settings = Settings(context)
             val running = RingService.instance != null
@@ -462,8 +465,8 @@ class RingStatusWidget : AppWidgetProvider() {
         }
 
         private const val ACTION_REFRESH = "io.github.ringlink.widget.REFRESH"
-        private const val NOT_RUNNING = "RingLink is not running — tap to open it"
-        private const val NO_RING = "No ring added yet — open RingLink to add one."
+        private const val NOT_RUNNING = "RingLink nie działa — dotknij, aby otworzyć"
+        private const val NO_RING = "Brak pierścienia — otwórz RingLink, aby dodać."
         private const val SPAN_LOW = 0xFFE53935.toInt()
         private const val SPAN_CHARGING = 0xFF43A047.toInt()
     }

@@ -222,10 +222,17 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_HR, true)
         set(v) = prefs.edit { putBoolean(KEY_AUTO_HR, v) }
 
-    /** Co ile minut auto-pomiar (pierścień próbkuje HR co ~2,5 min; domyślnie 2). */
-    var autoHrMinutes: Int
-        get() = prefs.getInt(KEY_AUTO_HR_MIN, 2)
-        set(v) = prefs.edit { putInt(KEY_AUTO_HR_MIN, v.coerceIn(1, 120)) }
+    /**
+     * Co ile sekund auto-pomiar. Domyślnie 150 s = 2,5 min — tyle, ile pierścień sam próbkuje
+     * do epok (krok `0x96` = 150 s), czyli „fabryczny" interwał. Starszy klucz (minuty) migruje.
+     */
+    var autoHrSeconds: Int
+        get() = when {
+            prefs.contains(KEY_AUTO_HR_SEC) -> prefs.getInt(KEY_AUTO_HR_SEC, 150)
+            prefs.contains(KEY_AUTO_HR_MIN) -> prefs.getInt(KEY_AUTO_HR_MIN, 2) * 60
+            else -> 150
+        }
+        set(v) = prefs.edit { putInt(KEY_AUTO_HR_SEC, v.coerceIn(30, 7200)) }
 
     // --- nazwa pierścienia (alias użytkownika) --------------------------------------------
 
@@ -271,6 +278,7 @@ class Settings(context: Context) {
         const val KEY_LAST_UPLOADED_SPORT = "last_uploaded_sport_"
         const val KEY_AUTO_HR = "auto_hr_enabled"
         const val KEY_AUTO_HR_MIN = "auto_hr_minutes"
+        const val KEY_AUTO_HR_SEC = "auto_hr_seconds"
         const val KEY_ALIAS = "ring_alias_"
     }
 }

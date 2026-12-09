@@ -110,7 +110,7 @@ data class UiState(
     val uploadToken: String = "",
     val serverStatus: String? = null,
     val autoHrEnabled: Boolean = true,
-    val autoHrMinutes: Int = 3,
+    val autoHrSeconds: Int = 150,
     val ringAlias: String = "",
 )
 
@@ -365,7 +365,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     uploadEndpoint = settings.uploadEndpoint,
                     uploadToken = settings.uploadToken,
                     autoHrEnabled = settings.autoHrEnabled,
-                    autoHrMinutes = settings.autoHrMinutes,
+                    autoHrSeconds = settings.autoHrSeconds,
                     ringAlias = settings.primaryAddress?.let { settings.aliasFor(it) } ?: "",
                 )
             }
@@ -588,9 +588,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(autoHrEnabled = on) }
     }
 
-    fun setAutoHrMinutes(minutes: Int) {
-        settings.autoHrMinutes = minutes
-        _ui.update { it.copy(autoHrMinutes = settings.autoHrMinutes) }
+    fun setAutoHrSeconds(seconds: Int) {
+        settings.autoHrSeconds = seconds
+        _ui.update { it.copy(autoHrSeconds = settings.autoHrSeconds) }
     }
 
     /** Nazwa pierścienia widoczna w apce i na widżecie („FC42" → „FRODO"). */

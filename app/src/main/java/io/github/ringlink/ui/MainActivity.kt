@@ -298,21 +298,20 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     vm::setAutoHr,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Every ${ui.autoHrMinutes} min", Modifier.weight(1f))
+                    Text("Every ${intervalLabel(ui.autoHrSeconds)}", Modifier.weight(1f))
                     OutlinedButton(
-                        onClick = { vm.setAutoHrMinutes(ui.autoHrMinutes - 1) },
-                        enabled = ui.autoHrMinutes > 2,
+                        onClick = { vm.setAutoHrSeconds(ui.autoHrSeconds - 30) },
+                        enabled = ui.autoHrSeconds > 30,
                     ) { Text("−") }
                     OutlinedButton(
-                        onClick = { vm.setAutoHrMinutes(ui.autoHrMinutes + 1) },
-                        enabled = ui.autoHrMinutes < 120,
+                        onClick = { vm.setAutoHrSeconds(ui.autoHrSeconds + 30) },
+                        enabled = ui.autoHrSeconds < 7200,
                     ) { Text("+") }
                 }
                 Text(
-                    "The ring is asked for a pulse every few minutes while it is on your " +
-                        "finger, so the widget shows a recent heart rate rather than last " +
-                        "night's. A ring on its charger is not measured. Each reading takes " +
-                        "about 20–30 s.",
+                    "2,5 min to fabryczny interwał: tyle pierścień sam próbkuje tętno do epok. " +
+                        "Krótszy interwał = świeższe dane, ale większe zużycie baterii. " +
+                        "Pierścień na ładowarce nie jest mierzony, a pomiar trwa ~30 s.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text("Live mode", style = MaterialTheme.typography.titleSmall)
@@ -567,15 +566,14 @@ private fun RingRow(
             Text(title, style = MaterialTheme.typography.titleSmall)
             val charge = battery?.let { "$it%" } ?: "—"
             val where = when {
-                !connected -> "disconnected"
-                onCharger -> "charging"
-                battery == null -> "connected"
-                worn -> "worn"
-                // Not "worn" by default: a ring can perfectly well be connected and sitting on a
-                // desk, and saying otherwise was simply wrong.
-                else -> "off finger"
+                !connected -> "brak połączenia"
+                onCharger -> "ładuje się"
+                battery == null -> "połączony"
+                worn -> "na palcu"
+                // Nie zgadujemy „na palcu": pierścień może być połączony i leżeć na biurku.
+                else -> "zdjęty"
             }
-            val motor = if (canVibrate) "" else " · no motor, signals with its LED"
+            val motor = if (canVibrate) "" else " · brak silnika, sygnalizuje LED"
             val temp = skinTemp?.let { " · %.1f °C".format(it) } ?: ""
             Text("$charge · $where$temp$motor", style = MaterialTheme.typography.bodySmall)
             caseLine?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -720,3 +718,8 @@ private fun requiredPermissions(): Array<String> = buildList {
     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
     add(Manifest.permission.READ_PHONE_STATE)
 }.toTypedArray()
+
+/** „150" → „2,5 min", „180" → „3 min" — czytelniej niż sekundy. */
+private fun intervalLabel(seconds: Int): String =
+    if (seconds % 60 == 0) "${seconds / 60} min"
+    else String.format(java.util.Locale.US, "%.1f min", seconds / 60.0).replace('.', ',')

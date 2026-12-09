@@ -47,13 +47,13 @@ object RingTileText {
     fun battery(t: RingTile): String = t.battery?.let { "$it%" } ?: "—"
 
     fun status(t: RingTile, now: Long): String = when {
-        !heard(t, now) -> t.lastSeenAt?.let { "not heard · ${ago(it, now)}" } ?: "not heard yet"
-        t.charging && (t.battery ?: 0) >= 100 -> "charged"
-        t.charging -> "charging"
-        // Connected, but nothing yet to judge by: say so rather than guess "off finger".
-        !t.wearKnown -> "connected"
-        t.worn -> "worn"
-        else -> "off finger"
+        !heard(t, now) -> t.lastSeenAt?.let { "brak kontaktu · ${ago(it, now)}" } ?: "brak odczytu"
+        t.charging && (t.battery ?: 0) >= 100 -> "naładowany"
+        t.charging -> "ładuje się"
+        // Połączony, ale jeszcze nic nie wiadomo o noszeniu — nie zgadujemy „zdjęty".
+        !t.wearKnown -> "połączony"
+        t.worn -> "na palcu"
+        else -> "zdjęty"
     }
 
     /** The case is live only while its ring is heard sitting in it; otherwise it is a memory. */
@@ -61,9 +61,9 @@ object RingTileText {
         val percent = t.casePercent ?: return null
         val seen = t.caseSeenAt ?: return null
         return if (heard(t, now) && t.docked) {
-            "case $percent%" + if (t.casePlugged) " · plugged in" else ""
+            "etui $percent%" + if (t.casePlugged) " · podłączone" else ""
         } else {
-            "case was $percent% · ${ago(seen, now)}"
+            "etui było $percent% · ${ago(seen, now)}"
         }
     }
 
@@ -107,10 +107,10 @@ object RingTileText {
     fun ago(at: Long, now: Long): String {
         val minutes = (now - at) / 60_000
         return when {
-            minutes < 1 -> "just now"
-            minutes < 60 -> "$minutes min ago"
-            minutes < 48 * 60 -> "${minutes / 60} h ago"
-            else -> "${minutes / (24 * 60)} days ago"
+            minutes < 1 -> "teraz"
+            minutes < 60 -> "$minutes min temu"
+            minutes < 48 * 60 -> "${minutes / 60} godz. temu"
+            else -> "${minutes / (24 * 60)} dni temu"
         }
     }
 
