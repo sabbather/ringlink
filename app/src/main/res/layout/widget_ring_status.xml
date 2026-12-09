@@ -214,4 +214,6 @@
             android:textSize="12sp"
             android:visibility="gone" />
     </LinearLayout>
+
+    <include layout="@layout/widget_charts" />
 </LinearLayout>

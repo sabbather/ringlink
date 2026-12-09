@@ -28,6 +28,13 @@ data class EpochEntity(
     val respiratoryRate: Double?,
     val spo2: Int?,
     val motionSum: Int,
+    /**
+     * Pięć surowych liczników ruchu po 30 s (JSON), obok sumy.
+     *
+     * Suma wystarcza do „czy spał", ale do klasyfikacji faz potrzebny jest rozkład w czasie
+     * (krótkie wybudzenia vs. równy, głęboki bezruch). Trzymamy surowe, jak liczniki epok.
+     */
+    val motionCounts: String? = null,
     val exportedAt: Long? = null,
 )
 

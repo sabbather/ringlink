@@ -4,4 +4,7 @@
     <color name="widget_dim">#5F5C66</color>
     <color name="widget_low">#C62828</color>
     <color name="widget_charging">#2E7D32</color>
+    <color name="chart_hr">#D81B60</color>
+    <color name="chart_steps">#2E7D32</color>
+    <color name="chart_spo2">#1565C0</color>
 </resources>

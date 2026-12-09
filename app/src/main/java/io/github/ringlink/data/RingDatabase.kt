@@ -16,7 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WeatherHourEntity::class,
         PendingCoffeeEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class RingDatabase : RoomDatabase() {
@@ -37,6 +37,7 @@ abstract class RingDatabase : RoomDatabase() {
                 migrateToStepQuarters(Settings(context)),
                 migrateToWear(Settings(context)),
                 MIGRATION_6_7,
+                MIGRATION_7_8,
             )
                 .build()
                 .also { instance = it }
@@ -77,6 +78,13 @@ abstract class RingDatabase : RoomDatabase() {
                     "CREATE TABLE IF NOT EXISTS `pending_coffee` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                         "`ts` INTEGER NOT NULL, `doseMg` INTEGER NOT NULL)",
                 )
+            }
+        }
+
+        /** Pełne liczniki ruchu obok sumy — klasyfikator faz snu potrzebuje rozkładu (E6). */
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE epochs ADD COLUMN motionCounts TEXT")
             }
         }
 

@@ -210,6 +210,11 @@ class Settings(context: Context) {
     fun setLastUploadedStateAt(ringId: String, at: Long) =
         prefs.edit { putLong(KEY_LAST_UPLOADED_STATE + ringId, at) }
 
+    /** Ostatni potwierdzony przez serwer counter sportu dla danego pierścienia. */
+    fun lastUploadedSportCounter(ringId: String): Long = prefs.getLong(KEY_LAST_UPLOADED_SPORT + ringId, 0)
+    fun setLastUploadedSportCounter(ringId: String, counter: Long) =
+        prefs.edit { putLong(KEY_LAST_UPLOADED_SPORT + ringId, counter) }
+
     // --- auto-pomiar HR w tle (D-15) ------------------------------------------------------
 
     /** Czy service ma sam mierzyć tętno co [autoHrMinutes], gdy pierścień jest na palcu. */
@@ -254,6 +259,7 @@ class Settings(context: Context) {
         const val KEY_UPLOAD_TOKEN = "upload_token"
         const val KEY_LAST_UPLOADED = "last_uploaded_counter_"
         const val KEY_LAST_UPLOADED_STATE = "last_uploaded_state_"
+        const val KEY_LAST_UPLOADED_SPORT = "last_uploaded_sport_"
         const val KEY_AUTO_HR = "auto_hr_enabled"
         const val KEY_AUTO_HR_MIN = "auto_hr_minutes"
     }

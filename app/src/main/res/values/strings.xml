@@ -2,4 +2,6 @@
     <string name="app_name">RingLink</string>
     <string name="widget_description">Rings and their charging cases: charge, charging, worn</string>
     <string name="widget_refresh">Ask the rings for their state now</string>
+    <string name="widget_chart_hr">Heart rate over the last hours</string>
+    <string name="widget_chart_other">Steps or blood oxygen over the last hours</string>
 </resources>

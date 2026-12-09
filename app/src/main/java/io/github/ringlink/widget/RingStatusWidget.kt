@@ -94,6 +94,18 @@ class RingStatusWidget : AppWidgetProvider() {
         /** A live HR reading this fresh is shown as current; older falls back to the latest epoch. */
         private const val HR_STALE_MS = 15 * 60_000L
 
+        /** Wykresy w widżecie pokazują ostatnie tyle godzin. */
+        private const val CHART_HOURS = 6L
+
+        /** Gotowe do wstawienia wykresy: wartości + podpis. */
+        private data class Charts(
+            val hr: List<Float>,
+            val hrCaption: String,
+            val other: List<Float>,
+            val otherCaption: String,
+            val otherColor: Int,
+        )
+
         /**
          * Ask for a redraw soon. A request made while one is pending is covered by it; the flag is
          * cleared before the state is read, so a change landing during a redraw asks for another.
@@ -147,7 +159,7 @@ class RingStatusWidget : AppWidgetProvider() {
                     .joinToString("|")
             }
             if (force || words != lastDrawn) {
-                manager.updateAppWidget(ids, views(context, tiles, low, now, running, title))
+                manager.updateAppWidget(ids, views(context, tiles, low, now, running, title, charts(context, settings, now)))
                 lastDrawn = words
             }
             RingTileText.nextChange(tiles, now)
@@ -189,8 +201,8 @@ class RingStatusWidget : AppWidgetProvider() {
             }
         }
 
-        private fun views(context: Context, tiles: List<RingTile>, low: Int, now: Long, running: Boolean, title: String): RemoteViews {
-            val full = fullViews(context, tiles, low, now, running, title)
+        private fun views(context: Context, tiles: List<RingTile>, low: Int, now: Long, running: Boolean, title: String, charts: Charts?): RemoteViews {
+            val full = fullViews(context, tiles, low, now, running, title, charts)
             if (Build.VERSION.SDK_INT < 31) return full
             // The launcher picks the larger layout that fits the widget's size.
             val rows = tiles.size.coerceAtLeast(1)
@@ -202,7 +214,7 @@ class RingStatusWidget : AppWidgetProvider() {
             )
         }
 
-        private fun fullViews(context: Context, tiles: List<RingTile>, low: Int, now: Long, running: Boolean, title: String): RemoteViews {
+        private fun fullViews(context: Context, tiles: List<RingTile>, low: Int, now: Long, running: Boolean, title: String, charts: Charts?): RemoteViews {
             val v = RemoteViews(context.packageName, R.layout.widget_ring_status)
             v.setTextViewText(R.id.widget_title, if (running) title else NOT_RUNNING)
             v.setOnClickPendingIntent(R.id.widget_refresh, refresh(context))
@@ -227,7 +239,70 @@ class RingStatusWidget : AppWidgetProvider() {
                 v.setTextViewText(row.case, case ?: "")
             }
             v.setOnClickPendingIntent(android.R.id.background, openApp(context))
+            applyCharts(context, v, charts)
             return v
+        }
+
+        /**
+         * Wykresy: tętno i SpO₂ (jeśli jest) albo kroki, z ostatnich [CHART_HOURS] godzin.
+         *
+         * Rysowane jako bitmapa, bo RemoteViews nie ma widoku wykresu — apka rysuje, launcher
+         * tylko wyświetla. Dane bierzemy z Room, więc wykres jest także wtedy, gdy apka nie
+         * jest otwarta.
+         */
+        private suspend fun charts(context: Context, settings: Settings, now: Long): Charts? {
+            val primary = settings.primaryAddress ?: return null
+            val dao = RingDatabase.get(context).dao()
+            val from = (now / 1000 - settings.epochAnchor) - CHART_HOURS * 3600
+            val epochs = dao.epochsForRingSince(primary, from)
+            if (epochs.isEmpty()) return null
+
+            val hrs = epochs.mapNotNull { it.heartRate?.toFloat() }
+            if (hrs.size < 2) return null
+
+            val spo2s = epochs.mapNotNull { it.spo2?.toFloat() }
+            val steps = runCatching {
+                dao.deviceStatesSince(primary, now - CHART_HOURS * 3_600_000)
+            }.getOrDefault(emptyList())
+
+            // Kroki narastają przez dobę, więc linia pokazuje przyrost, a nie bezwzględną liczbę.
+            val stepSeries = steps.sortedBy { it.recordedAt }.map { it.steps.toFloat() }
+
+            val other: List<Float>
+            val otherCaption: String
+            val otherColor: Int
+            if (spo2s.size >= 3) {
+                other = spo2s
+                otherCaption = "SpO₂ ${spo2s.min().toInt()}–${spo2s.max().toInt()}% · ${CHART_HOURS} h"
+                otherColor = R.color.chart_spo2
+            } else if (stepSeries.size >= 2) {
+                other = stepSeries
+                val total = (steps.maxOfOrNull { it.steps } ?: 0) -
+                    (steps.minOfOrNull { it.steps } ?: 0)
+                otherCaption = "Kroki $total · ${CHART_HOURS} h"
+                otherColor = R.color.chart_steps
+            } else {
+                return null
+            }
+
+            val hrCaption = "HR ${hrs.min().toInt()}–${hrs.max().toInt()} · " +
+                "śr. ${hrs.average().toInt()} (${CHART_HOURS} h)"
+            return Charts(hrs, hrCaption, other, otherCaption, otherColor)
+        }
+
+        private fun applyCharts(context: Context, v: RemoteViews, charts: Charts?) {
+            v.setViewVisibility(R.id.widget_charts, if (charts == null) View.GONE else View.VISIBLE)
+            if (charts == null) return
+            v.setTextViewText(R.id.widget_chart_hr_caption, charts.hrCaption)
+            v.setImageViewBitmap(
+                R.id.widget_chart_hr,
+                Sparkline.render(charts.hr, context.getColor(R.color.chart_hr)),
+            )
+            v.setTextViewText(R.id.widget_chart_other_caption, charts.otherCaption)
+            v.setImageViewBitmap(
+                R.id.widget_chart_other,
+                Sparkline.render(charts.other, context.getColor(charts.otherColor)),
+            )
         }
 
         private fun compactViews(context: Context, tiles: List<RingTile>, low: Int, now: Long, running: Boolean): RemoteViews {

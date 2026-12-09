@@ -81,6 +81,10 @@ interface RingDao {
     @Query("SELECT * FROM sport WHERE exportedAt IS NULL ORDER BY counter LIMIT :limit")
     suspend fun unexportedSport(limit: Int): List<SportEntity>
 
+    /** Sport od danego countera (upload przyrostowy po potwierdzeniu serwera). */
+    @Query("SELECT * FROM sport WHERE ringId = :ringId AND counter > :after ORDER BY counter")
+    suspend fun sportSince(ringId: String, after: Long): List<SportEntity>
+
     @Query("SELECT * FROM device_state WHERE exportedAt IS NULL ORDER BY recordedAt LIMIT :limit")
     suspend fun unexportedDeviceStates(limit: Int): List<DeviceStateEntity>
 

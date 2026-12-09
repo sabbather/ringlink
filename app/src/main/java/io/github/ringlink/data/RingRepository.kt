@@ -153,6 +153,7 @@ class RingRepository(private val dao: RingDao) {
                         respiratoryRate = it.respiratoryRate,
                         spo2 = it.spo2,
                         motionSum = it.motion.sum(),
+                        motionCounts = it.motion.joinToString(","),
                     )
                 },
             )

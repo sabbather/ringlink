@@ -4,6 +4,7 @@ import io.github.ringlink.L
 import io.github.ringlink.data.DeviceStateEntity
 import io.github.ringlink.data.EpochEntity
 import io.github.ringlink.data.RingDao
+import io.github.ringlink.data.SportEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -25,6 +26,7 @@ object Payload {
         epochs: List<EpochEntity>,
         states: List<DeviceStateEntity>,
         epochAnchor: Long,
+        sport: List<SportEntity> = emptyList(),
     ): JSONObject {
         val root = JSONObject()
         root.put("ring_id", ringId)
@@ -43,6 +45,7 @@ object Payload {
                     e.respiratoryRate?.let { put("respiratory_rate", it) }
                     e.spo2?.let { put("spo2", it) }
                     put("motion_sum", e.motionSum)
+                    e.motionCounts?.let { put("motion", JSONArray("[${it}]")) }
                 })
             }
             root.put("epochs", arr)
@@ -68,6 +71,19 @@ object Payload {
             root.put("descriptors", arr)
         }
 
+        if (sport.isNotEmpty()) {
+            val arr = JSONArray()
+            for (s in sport) {
+                arr.put(JSONObject().apply {
+                    put("counter", s.counter)
+                    put("ts", (s.counter + epochAnchor) * 1000L)
+                    s.heartRate?.let { put("hr", it) }
+                    put("steps", s.steps)
+                })
+            }
+            root.put("sport", arr)
+        }
+
         return root
     }
 }
@@ -76,15 +92,20 @@ object Payload {
 class Uploader(private val endpoint: String, private val token: String) {
 
     /** Ostatnie potwierdzenie serwera; null = brak potwierdzenia dla danego typu. */
-    data class Ack(val epochCounter: Long?, val descriptorAt: Long?)
+    data class Ack(
+        val epochCounter: Long?,
+        val descriptorAt: Long?,
+        val sportCounter: Long? = null,
+    )
 
     suspend fun ingest(
         ringId: String,
         epochs: List<EpochEntity>,
         states: List<DeviceStateEntity>,
         epochAnchor: Long,
+        sport: List<SportEntity> = emptyList(),
     ): Ack = withContext(Dispatchers.IO) {
-        val body = Payload.build(ringId, epochs, states, epochAnchor).toString()
+        val body = Payload.build(ringId, epochs, states, epochAnchor, sport).toString()
         val conn = (URL(endpoint.trimEnd('/') + "/ingest").openConnection() as HttpURLConnection)
         try {
             conn.requestMethod = "POST"
@@ -105,6 +126,7 @@ class Uploader(private val endpoint: String, private val token: String) {
             Ack(
                 epochCounter = ack.longOrNull("epoch"),
                 descriptorAt = ack.longOrNull("descriptor"),
+                sportCounter = ack.longOrNull("sport"),
             )
         } finally {
             conn.disconnect()
