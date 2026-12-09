@@ -4,4 +4,7 @@
     <string name="widget_refresh">Ask the rings for their state now</string>
     <string name="widget_chart_hr">Heart rate over the last hours</string>
     <string name="widget_chart_other">Steps or blood oxygen over the last hours</string>
+    <string name="widget_chart_spo2">Blood oxygen over the last hours</string>
+    <string name="widget_chart_rr">Breathing rate over the last hours</string>
+    <string name="widget_chart_steps">Steps over the last hours</string>
 </resources>

@@ -7,4 +7,5 @@
     <color name="chart_hr">#D81B60</color>
     <color name="chart_steps">#2E7D32</color>
     <color name="chart_spo2">#1565C0</color>
+    <color name="chart_rr">#6A1B9A</color>
 </resources>

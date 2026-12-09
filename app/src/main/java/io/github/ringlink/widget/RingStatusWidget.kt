@@ -22,6 +22,7 @@ import io.github.ringlink.L
 import io.github.ringlink.R
 import io.github.ringlink.ble.RingService
 import io.github.ringlink.protocol.LiveMode
+import io.github.ringlink.data.EpochEntity
 import io.github.ringlink.data.RingDatabase
 import io.github.ringlink.data.Settings
 import io.github.ringlink.ui.MainActivity
@@ -35,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.Date
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -95,15 +97,16 @@ class RingStatusWidget : AppWidgetProvider() {
         private const val HR_STALE_MS = 15 * 60_000L
 
         /** Wykresy w widżecie pokazują ostatnie tyle godzin. */
-        private const val CHART_HOURS = 6L
+        private const val CHART_HOURS = 12L
 
         /** Gotowe do wstawienia wykresy: wartości + podpis. */
+        /** Serie do wykresów: (czas w ms, wartość). */
         private data class Charts(
-            val hr: List<Float>,
-            val hrCaption: String,
-            val other: List<Float>,
-            val otherCaption: String,
-            val otherColor: Int,
+            val hr: List<Pair<Long, Float>>,
+            val spo2: List<Pair<Long, Float>>,
+            val rr: List<Pair<Long, Float>>,
+            val steps: List<Pair<Long, Float>>,
+            val stepsTotal: Int,
         )
 
         /**
@@ -244,65 +247,94 @@ class RingStatusWidget : AppWidgetProvider() {
         }
 
         /**
-         * Wykresy: tętno i SpO₂ (jeśli jest) albo kroki, z ostatnich [CHART_HOURS] godzin.
+         * Serie do wykresów z ostatnich [CHART_HOURS] godzin.
          *
-         * Rysowane jako bitmapa, bo RemoteViews nie ma widoku wykresu — apka rysuje, launcher
-         * tylko wyświetla. Dane bierzemy z Room, więc wykres jest także wtedy, gdy apka nie
-         * jest otwarta.
+         * Wszystko, co pierścień realnie mierzy: tętno, SpO₂, oddechy (epoki 0x4c) i kroki
+         * (deskryptory). Ciśnienia nie ma — producent je modeluje, nie mierzy (patrz docs).
          */
         private suspend fun charts(context: Context, settings: Settings, now: Long): Charts? {
             val primary = settings.primaryAddress ?: return null
             val dao = RingDatabase.get(context).dao()
-            val from = (now / 1000 - settings.epochAnchor) - CHART_HOURS * 3600
-            val epochs = dao.epochsForRingSince(primary, from)
-            if (epochs.isEmpty()) return null
+            val fromCounter = (now / 1000 - settings.epochAnchor) - CHART_HOURS * 3600
+            val epochs = dao.epochsForRingSince(primary, fromCounter)
 
-            val hrs = epochs.mapNotNull { it.heartRate?.toFloat() }
-            if (hrs.size < 2) return null
+            fun series(sel: (EpochEntity) -> Int?): List<Pair<Long, Float>> =
+                epochs.mapNotNull { e ->
+                    sel(e)?.let { (e.counter + settings.epochAnchor) * 1000L to it.toFloat() }
+                }
 
-            val spo2s = epochs.mapNotNull { it.spo2?.toFloat() }
-            val steps = runCatching {
-                dao.deviceStatesSince(primary, now - CHART_HOURS * 3_600_000)
-            }.getOrDefault(emptyList())
-
-            // Kroki narastają przez dobę, więc linia pokazuje przyrost, a nie bezwzględną liczbę.
-            val stepSeries = steps.sortedBy { it.recordedAt }.map { it.steps.toFloat() }
-
-            val other: List<Float>
-            val otherCaption: String
-            val otherColor: Int
-            if (spo2s.size >= 3) {
-                other = spo2s
-                otherCaption = "SpO₂ ${spo2s.min().toInt()}–${spo2s.max().toInt()}% · ${CHART_HOURS} h"
-                otherColor = R.color.chart_spo2
-            } else if (stepSeries.size >= 2) {
-                other = stepSeries
-                val total = (steps.maxOfOrNull { it.steps } ?: 0) -
-                    (steps.minOfOrNull { it.steps } ?: 0)
-                otherCaption = "Kroki $total · ${CHART_HOURS} h"
-                otherColor = R.color.chart_steps
-            } else {
-                return null
+            val hr = series { it.heartRate }
+            if (hr.size < 2) return null
+            val spo2 = series { it.spo2 }
+            val rr = epochs.mapNotNull { e ->
+                e.respiratoryRate?.let { (e.counter + settings.epochAnchor) * 1000L to it.toFloat() }
             }
 
-            val hrCaption = "HR ${hrs.min().toInt()}–${hrs.max().toInt()} · " +
-                "śr. ${hrs.average().toInt()} (${CHART_HOURS} h)"
-            return Charts(hrs, hrCaption, other, otherCaption, otherColor)
+            val states = runCatching {
+                dao.deviceStatesSince(primary, now - CHART_HOURS * 3_600_000)
+            }.getOrDefault(emptyList()).sortedBy { it.recordedAt }
+
+            // Kroki są licznikiem narastającym — rysujemy przyrost między odczytami.
+            val steps = ArrayList<Pair<Long, Float>>()
+            var total = 0
+            states.forEachIndexed { i, s ->
+                if (i == 0) return@forEachIndexed
+                val d = s.steps - states[i - 1].steps
+                if (d >= 0) {
+                    steps += s.recordedAt to d.toFloat()
+                    total += d
+                }
+            }
+
+            return Charts(hr, spo2, rr, steps, total)
         }
 
         private fun applyCharts(context: Context, v: RemoteViews, charts: Charts?) {
             v.setViewVisibility(R.id.widget_charts, if (charts == null) View.GONE else View.VISIBLE)
             if (charts == null) return
-            v.setTextViewText(R.id.widget_chart_hr_caption, charts.hrCaption)
-            v.setImageViewBitmap(
-                R.id.widget_chart_hr,
-                Sparkline.render(charts.hr, context.getColor(R.color.chart_hr)),
+
+            setChart(v, context, charts.hr, R.id.chart_hr_caption, R.id.chart_hr,
+                R.color.chart_hr, CHART_HOURS) { "HR" }
+            setChart(v, context, charts.spo2, R.id.chart_spo2_caption, R.id.chart_spo2,
+                R.color.chart_spo2, CHART_HOURS) { "SpO₂" }
+            setChart(v, context, charts.rr, R.id.chart_rr_caption, R.id.chart_rr,
+                R.color.chart_rr, CHART_HOURS) { "Oddechy" }
+            setChart(v, context, charts.steps, R.id.chart_steps_caption, R.id.chart_steps,
+                R.color.chart_steps, CHART_HOURS) { "Kroki ${charts.stepsTotal}" }
+        }
+
+        /** Jeden blok: podpis z zakresem i średnią + bitmapa z osiami; blok bez danych ginie. */
+        private fun setChart(
+            v: RemoteViews,
+            context: Context,
+            points: List<Pair<Long, Float>>,
+            captionId: Int,
+            imageId: Int,
+            colorRes: Int,
+            hours: Long,
+            label: () -> String,
+        ) {
+            val visible = points.size >= 2
+            v.setViewVisibility(captionId, if (visible) View.VISIBLE else View.GONE)
+            v.setViewVisibility(imageId, if (visible) View.VISIBLE else View.GONE)
+            if (!visible) return
+            val vals = points.map { it.second }
+            val unit = when (label().substringBefore(' ')) {
+                "SpO₂" -> "%"
+                "HR" -> ""
+                "Oddechy" -> "/min"
+                else -> ""
+            }
+            val decimals = if (label().startsWith("Oddechy")) 1 else 0
+            val avg = vals.average()
+            val caption = "%s %s–%s%s · śr. %s%s (%d h)".format(
+                label(),
+                vals.min().toInt(), vals.max().toInt(), unit,
+                if (decimals > 0) String.format(Locale.US, "%.1f", avg) else avg.toInt().toString(),
+                unit, hours,
             )
-            v.setTextViewText(R.id.widget_chart_other_caption, charts.otherCaption)
-            v.setImageViewBitmap(
-                R.id.widget_chart_other,
-                Sparkline.render(charts.other, context.getColor(charts.otherColor)),
-            )
+            v.setTextViewText(captionId, caption)
+            v.setImageViewBitmap(imageId, Sparkline.render(points, context.getColor(colorRes), unit, decimals))
         }
 
         private fun compactViews(context: Context, tiles: List<RingTile>, low: Int, now: Long, running: Boolean): RemoteViews {

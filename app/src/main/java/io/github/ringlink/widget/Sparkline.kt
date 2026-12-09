@@ -5,72 +5,113 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
- * Rysuje sparkline do bitmapy, bo RemoteViews nie umie rysować — widżet może tylko
- * wstawić gotowy obrazek. Rysujemy po stronie apki i podajemy bitmapę.
+ * Wykres rysowany do bitmapy — RemoteViews nie ma widoku wykresu, launcher potrafi
+ * tylko wyświetlić gotowy obrazek. Rysujemy więc osie, siatkę, etykiety i linię
+ * sami, w wysokiej rozdzielczości, żeby po przeskalowaniu było ostro.
+ *
+ * Osie:
+ *  - Y: min / środek / max z jednostką,
+ *  - X: trzy znaczniki czasu (HH:mm) — początek, środek, koniec zakresu.
  */
 object Sparkline {
 
-    private const val WIDTH = 420
-    private const val HEIGHT = 130
-    private const val PADDING = 6f
+    /** Rozdzielczość robocza; ImageView skaluje do rozmiaru widżetu. */
+    private const val W = 1000
+    private const val H = 460
+
+    private const val LEFT = 118f     // miejsce na etykiety osi Y
+    private const val RIGHT = 18f
+    private const val TOP = 26f
+    private const val BOTTOM = 78f    // miejsce na etykiety osi X
+
+    private data class Pt(val t: Long, val v: Float)
 
     fun render(
-        values: List<Float>,
+        points: List<Pair<Long, Float>>,
         color: Int,
-        fillAlpha: Int = 40,
-        baseline: Float? = null,
+        unit: String,
+        decimals: Int = 0,
     ): Bitmap {
-        val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.RGB_565)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
-        if (values.size < 2) return bmp
+        if (points.size < 2) return bmp
 
-        val min = values.min()
-        val max = values.max()
-        val span = (max - min).takeIf { it > 0.5f } ?: 1f
-        val usableH = HEIGHT - 2 * PADDING
+        val values = points.map { Pt(it.first, it.second) }.sortedBy { it.t }
+        val t0 = values.first().t
+        val t1 = values.last().t.coerceAtLeast(t0 + 1)
+        var min = values.minOf { it.v }
+        var max = values.maxOf { it.v }
+        if (max - min < 1f) { max += 0.5f; min -= 0.5f }
+        val pad = (max - min) * 0.08f
+        min -= pad
+        max += pad
+        val span = max - min
 
-        fun x(i: Int) = PADDING + (WIDTH - 2 * PADDING) * i / (values.size - 1).toFloat()
-        fun y(v: Float) = PADDING + usableH * (1f - (v - min) / span)
+        fun x(t: Long) = LEFT + (W - LEFT - RIGHT) * ((t - t0).toFloat() / (t1 - t0).toFloat())
+        fun y(v: Float) = TOP + (H - TOP - BOTTOM) * (1f - (v - min) / span)
 
+        val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = 0xFF9E9E9E.toInt()
+            alpha = 60
+            strokeWidth = 1.5f
+            style = Paint.Style.STROKE
+        }
+        val axisText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = 0xFF5F5C66.toInt()
+            textSize = 28f
+            textAlign = Paint.Align.RIGHT
+        }
+        val xText = Paint(axisText).apply { textAlign = Paint.Align.CENTER }
+
+        // Siatka + etykiety Y (3 poziomy).
+        listOf(max, (max + min) / 2f, min).forEach { v ->
+            val yy = y(v)
+            canvas.drawLine(LEFT, yy, W - RIGHT, yy, grid)
+            canvas.drawText(format(v, decimals) + unit, LEFT - 12f, yy + 10f, axisText)
+        }
+
+        // Etykiety X (3 znaczniki czasu).
+        val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+        listOf(t0, (t0 + t1) / 2, t1).forEach { t ->
+            canvas.drawText(fmt.format(Date(t)), x(t), H - 26f, xText)
+        }
+        canvas.drawLine(LEFT, H - BOTTOM + 6f, W - RIGHT, H - BOTTOM + 6f, grid)
+
+        // Linia danych.
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
-            strokeWidth = 4f
+            strokeWidth = 4.5f
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
         val path = Path()
-        values.forEachIndexed { i, v ->
-            if (i == 0) path.moveTo(x(i), y(v)) else path.lineTo(x(i), y(v))
+        values.forEachIndexed { i, p ->
+            if (i == 0) path.moveTo(x(p.t), y(p.v)) else path.lineTo(x(p.t), y(p.v))
         }
         canvas.drawPath(path, line)
 
-        // Delikatne wypełnienie pod linią — czytelniejsze na małej powierzchni.
+        // Wypełnienie pod linią — czytelność na małej powierzchni.
         val fill = Path(path).apply {
-            lineTo(x(values.size - 1), HEIGHT - PADDING)
-            lineTo(x(0), HEIGHT - PADDING)
+            lineTo(x(values.last().t), H - BOTTOM)
+            lineTo(x(values.first().t), H - BOTTOM)
             close()
         }
         canvas.drawPath(fill, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
-            alpha = fillAlpha
+            alpha = 36
             style = Paint.Style.FILL
         })
 
-        baseline?.let { b ->
-            canvas.drawLine(
-                PADDING, y(b), WIDTH - PADDING, y(b),
-                Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    this.color = color
-                    alpha = 70
-                    strokeWidth = 2f
-                    style = Paint.Style.STROKE
-                },
-            )
-        }
         return bmp
     }
+
+    private fun format(v: Float, decimals: Int): String =
+        if (decimals <= 0) v.toInt().toString() else String.format(Locale.US, "%.${decimals}f", v)
 }
