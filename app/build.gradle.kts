@@ -19,12 +19,24 @@ android {
     }
 
     signingConfigs {
-        // Non-secret convenience key so release APKs update in place. Fork -> make your own.
+        // Fork (Frodo): własny klucz z keystore.properties (gitignored).
+        // Fallback do klucza upstream tylko do dev buildów bez własnego klucza.
+        val keystoreProps = java.util.Properties().apply {
+            val f = rootProject.file("keystore.properties")
+            if (f.exists()) f.inputStream().use { load(it) }
+        }
         create("release") {
-            storeFile = file("release.keystore")
-            storePassword = "ringlink"
-            keyAlias = "ringlink"
-            keyPassword = "ringlink"
+            if (keystoreProps.containsKey("storeFile")) {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            } else {
+                storeFile = file("release.keystore")
+                storePassword = "ringlink"
+                keyAlias = "ringlink"
+                keyPassword = "ringlink"
+            }
         }
     }
 
