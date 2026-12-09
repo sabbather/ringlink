@@ -37,6 +37,7 @@ import io.github.ringlink.health.HealthExporter
 import io.github.ringlink.health.SleepDetector
 import io.github.ringlink.health.SleepInput
 import io.github.ringlink.upload.Uploader
+import io.github.ringlink.upload.UploadWorker
 import io.github.ringlink.upload.flushPendingCoffee
 import io.github.ringlink.watch.AlarmNotifier
 import io.github.ringlink.watch.CheckIn
@@ -563,6 +564,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val status = Uploader(endpoint, token).ping()
             _ui.update { it.copy(serverStatus = status) }
         }
+    }
+
+    fun uploadNow() {
+        val endpoint = settings.uploadEndpoint
+        if (endpoint.isBlank() || settings.uploadToken.isBlank()) {
+            _ui.update { it.copy(serverStatus = "Ustaw endpoint i token") }
+            return
+        }
+        UploadWorker.runNow(getApplication())
+        _ui.update { it.copy(serverStatus = "Upload zaplanowany…") }
     }
 
     /** Log kawy (fast path, W2b): zapis do bufora + próba natychmiastowej wysyłki. */

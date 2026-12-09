@@ -274,8 +274,9 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Button(onClick = { vm.testConnection() }) { Text("Test connection") }
-                    ui.serverStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    OutlinedButton(onClick = { vm.uploadNow() }) { Text("Upload now") }
                 }
+                ui.serverStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 Text(
                     "Codzienny upload danych (POST /ingest) na Twój serwer. Endpoint i token " +
                         "zapisują się lokalnie; dane nie trafiają nigdzie indziej.",
