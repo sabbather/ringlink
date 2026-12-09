@@ -82,6 +82,10 @@ class RingService : Service() {
     private val syncing = Mutex()
     private val measuring = Mutex()
     private var watchdogJob: Job? = null
+    private var autoHrJob: Job? = null
+    @Volatile private var lastAutoHrAt = 0L
+    private var liveJob: Job? = null
+    @Volatile private var liveActive = false
     /** The ring a sync session is running on, if any. */
     @Volatile private var sessionRing: String? = null
     private val lastRssiAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -144,6 +148,7 @@ class RingService : Service() {
         scope.launch { restoreCaseHistory() }
         WeatherStore.enabled = settings.weatherEnabled
         scope.launch { runCatching { WeatherStore(RingDatabase.get(this@RingService).dao()).warm() } }
+        startAutoHeartRate()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -168,6 +173,8 @@ class RingService : Service() {
                 scope.launch { measureNow(mode) }
             }
             ACTION_FIND -> scope.launch { findRing() }
+            ACTION_LIVE -> monitorLive(intent.getIntExtra(EXTRA_LIVE_MINUTES, 15))
+            ACTION_LIVE_STOP -> stopLive()
             ACTION_REFRESH -> scope.launch {
                 connectAll()
                 refreshStatus("started to refresh")
@@ -663,13 +670,78 @@ class RingService : Service() {
     // --- actions ---------------------------------------------------------------------------------
 
     /**
-     * Buzz the ring the user is actually wearing.
+     * Auto-pomiar tętna w tle (D-15).
      *
-     * A ring sitting in its charger should stay silent — buzzing it is both useless and the reason
-     * the spare exists. Rings report charging state in their descriptor, so the worn ones are simply
-     * the connected ones that are not charging; if that leaves nobody, fall back to any connection
-     * rather than dropping the notification.
+     * D-15 zakłada pomiar co 10–15 min, gdy pierścień jest w zasięgu, plus pomiar na żądanie.
+     * Tutaj jest tylko ten pierwszy. Celowo korzysta z [measureNow], a nie z własnych komend:
+     * pomiar zatrzymuje i przywraca pętlę idle, bierze locki i wysyła wyłącznie udokumentowane
+     * `06 01 00` / `95 00 00` (R02 — żadnych nowych opcodów).
+     *
+     * Nie mierzy, gdy: pomiar/sync już trwa, pierścień jest na ładowarce, albo użytkownik
+     * wyłączył auto-pomiar w W3-min.
      */
+    private fun startAutoHeartRate() {
+        if (autoHrJob?.isActive == true) return
+        autoHrJob = scope.launch {
+            while (isActive) {
+                delay(AUTO_HR_TICK_MS)
+                val s = Settings(this@RingService)
+                if (!s.autoHrEnabled) continue
+                if (liveActive) continue
+                if (measuring.isLocked || syncing.isLocked) continue
+                val now = System.currentTimeMillis()
+                if (now - lastAutoHrAt < s.autoHrMinutes * 60_000L) continue
+
+                val worn = s.rings.firstOrNull { ring ->
+                    clientFor(ring.address).isConnected &&
+                        state.value.ringOrNull(ring.address)?.onCharger != true
+                } ?: continue
+                if (!clientFor(worn.address).isConnected) continue
+
+                lastAutoHrAt = now
+                L.d("auto HR: ${worn.address}")
+                runCatching { measureNow(LiveMode.HEART_RATE) }
+                    .onFailure { L.e("auto HR failed", it) }
+                RingStatusWidget.request(this@RingService)
+            }
+        }
+    }
+
+    /**
+     * Tryb „live": tętno próbkowane co ~2 s przez wybrany czas.
+     *
+     * Protokół nie streaminguje tętna sam z siebie — trzeba go pollować, a `95 00 00` nie
+     * częściej niż co ~2 s (to dolna granica, nie nasze ograniczenie). Dlatego live to seria
+     * krótkich sesji pomiarowych (30 s + 5 s przerwy), a nie jedna nieskończona: przerwy
+     * pozwalają pętli idle odetchnąć — w ich trakcie liczą się kroki i dochodzą deskryptory.
+     *
+     * W trakcie sesji (30 s) powiadomienia nie zabrzęczą pierścieniem, bo pomiar dzierżawi
+     * kanał ramek. To świadomy kompromis trybu live — włączany ręcznie, na wybrany czas.
+     */
+    fun monitorLive(minutes: Int) {
+        if (liveJob?.isActive == true) return
+        liveActive = true
+        liveJob = scope.launch {
+            val until = System.currentTimeMillis() + minutes * 60_000L
+            try {
+                while (isActive && System.currentTimeMillis() < until) {
+                    measureNow(LiveMode.HEART_RATE, LIVE_CHUNK_SECONDS)
+                    delay(LIVE_GAP_MS)
+                }
+                state.value = state.value.copy(status = "Live HR finished")
+            } finally {
+                liveActive = false
+            }
+        }
+    }
+
+    fun stopLive() {
+        liveJob?.cancel()
+        liveJob = null
+        liveActive = false
+        state.value = state.value.copy(measuring = null, status = "Live HR stopped")
+    }
+
     /**
      * Keep buzzing for as long as the phone rings.
      *
@@ -909,7 +981,7 @@ class RingService : Service() {
      * loop is stopped first and restarted afterwards, exactly as a sync does. Only a worn ring is
      * measured: a ring in its charger has no finger against the sensor and would report nothing.
      */
-    suspend fun measureNow(mode: LiveMode) {
+    suspend fun measureNow(mode: LiveMode, durationSeconds: Int = LiveMeasurement.DEFAULT_DURATION_SECONDS) {
         val ring = settings.rings.firstOrNull { r ->
             clientFor(r.address).isConnected && state.value.ringOrNull(r.address)?.onCharger != true
         } ?: settings.rings.firstOrNull { clientFor(it.address).isConnected }
@@ -942,11 +1014,14 @@ class RingService : Service() {
 
             val result = LiveMeasurement(client).measure(
                 mode = mode,
+                durationSeconds = durationSeconds,
                 stillConnected = { client.isConnected },
             ) { sample ->
                 state.value = state.value.copy(
                     measuring = Measuring(mode, ring.shortName, sample.value, sample.elapsedSeconds),
                 )
+                // Widget pokazuje tętno na bieżąco, także w trybie live (co ~2 s).
+                RingStatusWidget.request(this@RingService)
             }
 
             state.value = state.value.copy(
@@ -1197,6 +1272,9 @@ class RingService : Service() {
         const val ACTION_REEXPORT = "io.github.ringlink.REEXPORT"
         const val ACTION_EXPORT_HISTORY = "io.github.ringlink.EXPORT_HISTORY"
         const val ACTION_MEASURE = "io.github.ringlink.MEASURE"
+        const val ACTION_LIVE = "io.github.ringlink.LIVE"
+        const val ACTION_LIVE_STOP = "io.github.ringlink.LIVE_STOP"
+        const val EXTRA_LIVE_MINUTES = "live_minutes"
         const val ACTION_FIND = "io.github.ringlink.FIND"
         const val EXTRA_MODE = "mode"
         const val MODE_SPO2 = "spo2"
@@ -1234,6 +1312,11 @@ class RingService : Service() {
         private const val MIN_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000L
         private const val STALE_BUZZ_MS = 15_000L
         private const val WATCHDOG_INTERVAL_MS = 45_000L
+        /** Jak często pętla auto-pomiaru sprawdza, czy już czas (sam pomiar co N minut). */
+        private const val AUTO_HR_TICK_MS = 60_000L
+        /** Tryb live: długość jednej sesji pomiarowej i przerwa między nimi. */
+        private const val LIVE_CHUNK_SECONDS = 30
+        private const val LIVE_GAP_MS = 5_000L
         /** Gap between buzzes while the phone is ringing. */
         private const val CALL_ALERT_INTERVAL_MS = 3_000L
 
@@ -1279,6 +1362,20 @@ class RingService : Service() {
                 action = ACTION_MEASURE
                 if (spo2) putExtra(EXTRA_MODE, MODE_SPO2)
             }
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+        }
+
+        /** Tryb live: tętno co ~2 s przez [minutes] minut (patrz [monitorLive]). */
+        fun startLive(context: Context, minutes: Int) {
+            val i = Intent(context, RingService::class.java).apply {
+                action = ACTION_LIVE
+                putExtra(EXTRA_LIVE_MINUTES, minutes)
+            }
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+        }
+
+        fun stopLive(context: Context) {
+            val i = Intent(context, RingService::class.java).apply { action = ACTION_LIVE_STOP }
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
         }
 

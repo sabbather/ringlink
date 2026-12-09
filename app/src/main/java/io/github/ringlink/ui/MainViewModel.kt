@@ -108,6 +108,8 @@ data class UiState(
     val uploadEndpoint: String = "",
     val uploadToken: String = "",
     val serverStatus: String? = null,
+    val autoHrEnabled: Boolean = true,
+    val autoHrMinutes: Int = 15,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -360,6 +362,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     weatherReceivedAt = settings.weatherReceivedAt,
                     uploadEndpoint = settings.uploadEndpoint,
                     uploadToken = settings.uploadToken,
+                    autoHrEnabled = settings.autoHrEnabled,
+                    autoHrMinutes = settings.autoHrMinutes,
                 )
             }
         }
@@ -576,6 +580,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(serverStatus = "Upload zaplanowany…") }
     }
 
+    fun setAutoHr(on: Boolean) {
+        settings.autoHrEnabled = on
+        _ui.update { it.copy(autoHrEnabled = on) }
+    }
+
+    fun setAutoHrMinutes(minutes: Int) {
+        settings.autoHrMinutes = minutes
+        _ui.update { it.copy(autoHrMinutes = settings.autoHrMinutes) }
+    }
+
     /** Log kawy (fast path, W2b): zapis do bufora + próba natychmiastowej wysyłki. */
     fun logCoffee() {
         viewModelScope.launch {
@@ -678,6 +692,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun measureHeartRate() = RingService.measure(getApplication(), spo2 = false)
+    fun startLive(minutes: Int) = RingService.startLive(getApplication(), minutes)
+    fun stopLive() = RingService.stopLive(getApplication())
     fun measureSpo2() = RingService.measure(getApplication(), spo2 = true)
     fun findRing() = RingService.start(getApplication(), RingService.ACTION_FIND)
 

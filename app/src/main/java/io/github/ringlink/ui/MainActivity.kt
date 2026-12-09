@@ -284,6 +284,47 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 )
             }
 
+            SectionCard("Live heart rate") {
+                ToggleRow(
+                    "Measure in the background",
+                    ui.autoHrEnabled,
+                    vm::setAutoHr,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Every ${ui.autoHrMinutes} min", Modifier.weight(1f))
+                    OutlinedButton(
+                        onClick = { vm.setAutoHrMinutes(ui.autoHrMinutes - 5) },
+                        enabled = ui.autoHrMinutes > 5,
+                    ) { Text("−") }
+                    OutlinedButton(
+                        onClick = { vm.setAutoHrMinutes(ui.autoHrMinutes + 5) },
+                        enabled = ui.autoHrMinutes < 120,
+                    ) { Text("+") }
+                }
+                Text(
+                    "The ring is asked for a pulse every few minutes while it is on your " +
+                        "finger, so the widget shows a recent heart rate rather than last " +
+                        "night's. A ring on its charger is not measured. Each reading takes " +
+                        "about 20–30 s.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text("Live mode", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { vm.startLive(5) }) { Text("5 min") }
+                    OutlinedButton(onClick = { vm.startLive(15) }) { Text("15 min") }
+                    OutlinedButton(onClick = { vm.stopLive() }) { Text("Stop") }
+                }
+                Text(
+                    "Live mode samples the pulse about every 2 s — that is the ring's own " +
+                        "limit, and it cannot be pushed faster. It runs in 30 s sessions with " +
+                        "short pauses, because a measurement owns the link: steps and " +
+                        "notification buzzes pause while it runs. Continuous measuring drains " +
+                        "the ring's battery quickly, so use it for a workout or a check, not " +
+                        "all day.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
             SectionCard("Health Connect") {
                 when {
                     !ui.healthConnectAvailable ->

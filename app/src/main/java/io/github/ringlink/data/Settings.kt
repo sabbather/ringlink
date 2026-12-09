@@ -210,6 +210,18 @@ class Settings(context: Context) {
     fun setLastUploadedStateAt(ringId: String, at: Long) =
         prefs.edit { putLong(KEY_LAST_UPLOADED_STATE + ringId, at) }
 
+    // --- auto-pomiar HR w tle (D-15) ------------------------------------------------------
+
+    /** Czy service ma sam mierzyć tętno co [autoHrMinutes], gdy pierścień jest na palcu. */
+    var autoHrEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_HR, true)
+        set(v) = prefs.edit { putBoolean(KEY_AUTO_HR, v) }
+
+    /** Co ile minut auto-pomiar (D-15: 10–15 min; dopuszczamy 5–120). */
+    var autoHrMinutes: Int
+        get() = prefs.getInt(KEY_AUTO_HR_MIN, 15)
+        set(v) = prefs.edit { putInt(KEY_AUTO_HR_MIN, v.coerceIn(5, 120)) }
+
     companion object {
         const val FILE = "ringlink"
         const val KEY_RINGS = "rings"
@@ -242,5 +254,7 @@ class Settings(context: Context) {
         const val KEY_UPLOAD_TOKEN = "upload_token"
         const val KEY_LAST_UPLOADED = "last_uploaded_counter_"
         const val KEY_LAST_UPLOADED_STATE = "last_uploaded_state_"
+        const val KEY_AUTO_HR = "auto_hr_enabled"
+        const val KEY_AUTO_HR_MIN = "auto_hr_minutes"
     }
 }
