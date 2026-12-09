@@ -35,6 +35,7 @@ import io.github.ringlink.data.Summary
 import io.github.ringlink.health.HealthExporter
 import io.github.ringlink.health.SleepDetector
 import io.github.ringlink.health.SleepInput
+import io.github.ringlink.upload.Uploader
 import io.github.ringlink.watch.AlarmNotifier
 import io.github.ringlink.watch.CheckIn
 import io.github.ringlink.watch.WatchSettings
@@ -101,6 +102,9 @@ data class UiState(
     val weatherEnabled: Boolean = false,
     val weatherLocation: String? = null,
     val weatherReceivedAt: Long = 0,
+    val uploadEndpoint: String = "",
+    val uploadToken: String = "",
+    val serverStatus: String? = null,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -351,6 +355,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     weatherEnabled = settings.weatherEnabled,
                     weatherLocation = settings.weatherLocation,
                     weatherReceivedAt = settings.weatherReceivedAt,
+                    uploadEndpoint = settings.uploadEndpoint,
+                    uploadToken = settings.uploadToken,
                 )
             }
         }
@@ -529,6 +535,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setExport(on: Boolean) {
         settings.exportToHealthConnect = on
         _ui.update { it.copy(exportToHealthConnect = on) }
+    }
+
+    // ---- upload na własny serwer (W3-min) ------------------------------------------------
+
+    fun setUploadEndpoint(v: String) {
+        settings.uploadEndpoint = v.trim()
+        _ui.update { it.copy(uploadEndpoint = v.trim()) }
+    }
+
+    fun setUploadToken(v: String) {
+        settings.uploadToken = v.trim()
+        _ui.update { it.copy(uploadToken = v.trim()) }
+    }
+
+    fun testConnection() {
+        val endpoint = settings.uploadEndpoint
+        val token = settings.uploadToken
+        if (endpoint.isBlank() || token.isBlank()) {
+            _ui.update { it.copy(serverStatus = "Ustaw endpoint i token") }
+            return
+        }
+        _ui.update { it.copy(serverStatus = "Łączę…") }
+        viewModelScope.launch {
+            val status = Uploader(endpoint, token).ping()
+            _ui.update { it.copy(serverStatus = status) }
+        }
     }
 
     fun connect() = RingService.start(getApplication())

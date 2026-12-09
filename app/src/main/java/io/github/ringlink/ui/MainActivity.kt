@@ -25,6 +25,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
@@ -239,6 +240,36 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 Text(
                     "History is a destructive read — the ring drops each page once it is " +
                         "acknowledged, so everything is written here first and exported afterwards.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            SectionCard("Server (Frodo)") {
+                OutlinedTextField(
+                    value = ui.uploadEndpoint,
+                    onValueChange = vm::setUploadEndpoint,
+                    label = { Text("Endpoint URL") },
+                    placeholder = { Text("http://192.168.1.10:8100") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = ui.uploadToken,
+                    onValueChange = vm::setUploadToken,
+                    label = { Text("Token") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(onClick = { vm.testConnection() }) { Text("Test connection") }
+                    ui.serverStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                }
+                Text(
+                    "Codzienny upload danych (POST /ingest) na Twój serwer. Endpoint i token " +
+                        "zapisują się lokalnie; dane nie trafiają nigdzie indziej.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

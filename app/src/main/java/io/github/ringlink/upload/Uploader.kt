@@ -108,6 +108,26 @@ class Uploader(private val endpoint: String, private val token: String) {
             conn.disconnect()
         }
     }
+
+    /** Test połączenia z endpointem (przycisk w W3‑min). Zwraca "ok" albo opis błędu. */
+    suspend fun ping(): String = withContext(Dispatchers.IO) {
+        val conn = (URL(endpoint.trimEnd('/') + "/ping").openConnection() as HttpURLConnection)
+        try {
+            conn.requestMethod = "GET"
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 15_000
+            when (val code = conn.responseCode) {
+                in 200..299 -> "ok"
+                401 -> "błędny token (401)"
+                else -> "HTTP $code"
+            }
+        } catch (t: Throwable) {
+            "brak połączenia: ${t.message ?: t.javaClass.simpleName}"
+        } finally {
+            conn.disconnect()
+        }
+    }
 }
 
 private fun JSONObject?.longOrNull(key: String): Long? {
