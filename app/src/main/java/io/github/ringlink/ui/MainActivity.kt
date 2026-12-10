@@ -59,6 +59,10 @@ import java.util.Date
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Debug: `adb shell am start ... -e sniff 10` włącza nasłuch ramek na 10 min.
+        intent?.getStringExtra("sniff")?.toIntOrNull()?.let {
+            io.github.ringlink.ble.FrameSniffer.start(it)
+        }
         setContent {
             // Motyw podąża za systemem: ciemny system = ciemna aplikacja.
             val dark = isSystemInDarkTheme()
@@ -143,9 +147,9 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 }
             TodayCard(vm)
 
-            SectionCard("Rings") {
+            SectionCard("Pierścienie") {
                 if (ui.rings.isEmpty()) {
-                    Text("No rings yet.")
+                    Text("Nie ma jeszcze żadnego pierścienia.")
                     Text(
                         "Rings already paired with this phone appear below — pairing is shared " +
                             "between apps, so there is nothing to scan for.",
@@ -168,18 +172,25 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                         )
                     }
                     Text(service.status, style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { vm.connect() }) { Text("Connect") }
-                        Button(onClick = { vm.syncNow() }, enabled = !service.syncing) { Text("Sync now") }
-                        OutlinedButton(onClick = { vm.testBuzz() }) { Text("Buzz") }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(onClick = { vm.connect() }, Modifier.weight(1f)) { Text("Połącz") }
+                        Button(
+                            onClick = { vm.syncNow() },
+                            enabled = !service.syncing,
+                            modifier = Modifier.weight(1.2f),
+                        ) { Text("Sync") }
+                        OutlinedButton(onClick = { vm.testBuzz() }, Modifier.weight(1f)) { Text("Wibruj") }
                     }
                 }
 
-                Text("Add a ring", style = MaterialTheme.typography.titleSmall)
+                Text("Dodaj pierścień", style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(
                     value = ui.ringAlias,
                     onValueChange = { vm.setRingAlias(null, it) },
-                    label = { Text("Ring name (e.g. FRODO)") },
+                    label = { Text("Nazwa pierścienia (np. FRODO)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -199,12 +210,12 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     OutlinedButton(onClick = { vm.stopScan() }, Modifier.fillMaxWidth()) { Text("Stop") }
                 } else {
                     OutlinedButton(onClick = { vm.startScan() }, Modifier.fillMaxWidth()) {
-                        Text("Search for a new ring")
+                        Text("Szukaj nowego pierścienia")
                     }
                 }
             }
 
-            SectionCard("Measure now") {
+            SectionCard("Zmierz teraz") {
                 val live = service.measuring
                 if (live != null) {
                     Text(
@@ -230,8 +241,8 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                         Text("Last: ${last.mode.label} ${last.value}$unit")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { vm.measureHeartRate() }) { Text("Heart rate") }
-                        Button(onClick = { vm.measureSpo2() }) { Text("Blood oxygen") }
+                        Button(onClick = { vm.measureHeartRate() }) { Text("Tętno") }
+                        Button(onClick = { vm.measureSpo2() }) { Text("Saturacja") }
                     }
                     Text(
                         "Takes about ${LiveMeasurement.DEFAULT_DURATION_SECONDS} seconds. Keep the " +
@@ -241,7 +252,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     )
                 }
                 OutlinedButton(onClick = { vm.findRing() }, Modifier.fillMaxWidth()) {
-                    Text("Find my ring")
+                    Text("Znajdź pierścień")
                 }
                 Text(
                     "Blinks the locator light (and buzzes, on a ring that can) for a few seconds.",
@@ -249,7 +260,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 )
             }
 
-            SectionCard("Coffee") {
+            SectionCard("Kawa") {
                 Button(onClick = { vm.logCoffee() }, Modifier.fillMaxWidth()) { Text("Kawa teraz") }
                 Text(
                     "Zapisuje czas wypicia kawy (domyślnie 80 mg) i wysyła na serwer do liczenia " +
@@ -258,7 +269,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 )
             }
 
-            SectionCard("Data") {
+            SectionCard("Dane") {
                 Text("${ui.storedEpochs} records stored locally")
                 Text("${ui.pendingExport} waiting to export")
                 if (service.lastSyncAt > 0) {
@@ -275,7 +286,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 )
             }
 
-            SectionCard("Server (Frodo)") {
+            SectionCard("Serwer (Frodo)") {
                 OutlinedTextField(
                     value = ui.uploadEndpoint,
                     onValueChange = vm::setUploadEndpoint,
@@ -295,8 +306,8 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Button(onClick = { vm.testConnection() }) { Text("Test connection") }
-                    OutlinedButton(onClick = { vm.uploadNow() }) { Text("Upload now") }
+                    Button(onClick = { vm.testConnection() }) { Text("Test połączenia") }
+                    OutlinedButton(onClick = { vm.uploadNow() }) { Text("Wyślij teraz") }
                 }
                 ui.serverStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 Text(
@@ -306,9 +317,9 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 )
             }
 
-            SectionCard("Live heart rate") {
+            SectionCard("Tętno na żywo") {
                 ToggleRow(
-                    "Measure in the background",
+                    "Mierz w tle",
                     ui.autoHrEnabled,
                     vm::setAutoHr,
                 )
@@ -329,7 +340,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                         "Pierścień na ładowarce nie jest mierzony, a pomiar trwa ~30 s.",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                Text("Live mode", style = MaterialTheme.typography.titleSmall)
+                Text("Tryb live", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { vm.startLive(5) }) { Text("5 min") }
                     OutlinedButton(onClick = { vm.startLive(15) }) { Text("15 min") }
@@ -338,6 +349,15 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 OutlinedButton(onClick = { vm.requestBatteryExemption() }, Modifier.fillMaxWidth()) {
                     Text("Wyłącz optymalizację baterii")
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { vm.startSniff() }) { Text("Nasłuch ramek 10 min") }
+                    OutlinedButton(onClick = { vm.stopSniff() }) { Text("Stop nasłuchu") }
+                }
+                Text(
+                    "Nasłuch tylko odbiera ramki z pierścienia — nic nie wysyła. Służy sprawdzeniu, " +
+                        "czy pierścień reaguje na stukanie (gesty).",
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Text(
                     "Huawei i podobne ROM-y usypiają usługi w tle — wtedy tętno na widżecie " +
                         "się nie odświeża i noc może się nie zsynchronizować. Wyłączenie " +
@@ -364,7 +384,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     else -> {
                         Text("Permission needed to write your ring data.")
                         Button(onClick = { healthPermissions.launch(vm.exporter.permissions) }) {
-                            Text("Grant")
+                            Text("Nadaj")
                         }
                     }
                 }
@@ -376,12 +396,12 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedButton(onClick = { vm.reExport() }, Modifier.fillMaxWidth()) {
-                    Text("Re-export everything")
+                    Text("Eksportuj wszystko ponownie")
                 }
                 OutlinedButton(
                     onClick = { exportCsv.launch("ringlink-${System.currentTimeMillis() / 1000}.csv") },
                     Modifier.fillMaxWidth(),
-                ) { Text("Export all data as CSV") }
+                ) { Text("Eksportuj dane do CSV") }
                 ui.exportMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 Text(
                     "Everything the app holds, with each reading's raw ring counter alongside its " +
@@ -395,7 +415,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 )
             }
 
-            SectionCard("Backups") {
+            SectionCard("Kopie zapasowe") {
                 val b = ui.backup
                 val job by vm.backupJob.collectAsState()
                 Text(
@@ -408,11 +428,11 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     Button(
                         onClick = { backupTo.launch(BackupRotation.manualNameFor(System.currentTimeMillis())) },
                         enabled = !job.busy,
-                    ) { Text("Back up now") }
+                    ) { Text("Kopia teraz") }
                     OutlinedButton(
                         onClick = { restoreFrom.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                         enabled = !job.busy,
-                    ) { Text("Restore…") }
+                    ) { Text("Przywróć…") }
                 }
                 Text(
                     "Restoring merges: readings are only ever added, never overwritten, so restoring " +
@@ -435,7 +455,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    OutlinedButton(onClick = { backupFolder.launch(null) }) { Text("Choose") }
+                    OutlinedButton(onClick = { backupFolder.launch(null) }) { Text("Wybierz") }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Keep the last ${b.keep}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -455,7 +475,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     onClick = { vm.backupToFolderNow() },
                     enabled = !job.busy && b.folderName != null,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Back up to the folder now") }
+                ) { Text("Kopia do folderu teraz") }
                 Text(
                     "Choose any folder the file picker offers — a cloud folder such as Drive or " +
                         "Nextcloud keeps copies off the phone. Backups are not encrypted: they " +
@@ -473,9 +493,9 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 }
             }
 
-            SectionCard("Buzz the ring") {
-                ToggleRow("On notifications", ui.buzzOnNotifications, vm::setBuzzOnNotifications)
-                ToggleRow("On incoming calls", ui.buzzOnCalls, vm::setBuzzOnCalls)
+            SectionCard("Wibracje pierścienia") {
+                ToggleRow("Przy powiadomieniach", ui.buzzOnNotifications, vm::setBuzzOnNotifications)
+                ToggleRow("Przy połączeniach", ui.buzzOnCalls, vm::setBuzzOnCalls)
                 if (!ui.notificationAccess) {
                     Text(
                         "Notification access is off, so notifications cannot buzz the ring.",
@@ -484,12 +504,12 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     val context = androidx.compose.ui.platform.LocalContext.current
                     OutlinedButton(onClick = {
                         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }) { Text("Open notification access") }
+                    }) { Text("Włącz dostęp do powiadomień") }
                 }
             }
 
-            SectionCard("Weather") {
-                ToggleRow("Take the weather from a weather app", ui.weatherEnabled, vm::setWeatherEnabled)
+            SectionCard("Pogoda") {
+                ToggleRow("Pogoda z aplikacji pogodowej", ui.weatherEnabled, vm::setWeatherEnabled)
                 Text(
                     "Tells a ring left out in the cold from a cold finger on a walk. RingLink stays " +
                         "offline: a weather app fetches the weather and hands it over inside the phone.",
@@ -518,8 +538,8 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 }
             }
 
-            SectionCard("Watch") {
-                ToggleRow("Periodic check-in", ui.watchEnabled, vm::setWatchEnabled)
+            SectionCard("Kontrola") {
+                ToggleRow("Okresowe potwierdzenie", ui.watchEnabled, vm::setWatchEnabled)
                 Text(
                     "Asks you to confirm you are alright at intervals, with an alarm that sounds " +
                         "through silent mode and buzzes the ring. An unanswered check-in escalates " +
@@ -530,11 +550,11 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 ui.daysSinceExposure?.let { Text("Day $it since the recorded exposure.") }
                 if (ui.checkInPending) {
                     Button(onClick = { vm.acknowledgeCheckIn() }, Modifier.fillMaxWidth()) {
-                        Text("I am alright")
+                        Text("W porządku")
                     }
                 }
                 OutlinedButton(onClick = { vm.testAlarm() }, Modifier.fillMaxWidth()) {
-                    Text("Test the alarm now")
+                    Text("Przetestuj alarm")
                 }
                 Text(
                     "This is a prompt, not a safety net: it cannot call anyone for you.",
@@ -542,11 +562,11 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 )
             }
 
-            SectionCard("Permissions") {
+            SectionCard("Uprawnienia") {
                 Button(onClick = { runtimePermissions.launch(requiredPermissions()) }, Modifier.fillMaxWidth()) {
-                    Text("Grant Bluetooth, phone and notification permissions")
+                    Text("Nadaj uprawnienia BT, telefonu i powiadomień")
                 }
-                OutlinedButton(onClick = { vm.refresh() }, Modifier.fillMaxWidth()) { Text("Refresh") }
+                OutlinedButton(onClick = { vm.refresh() }, Modifier.fillMaxWidth()) { Text("Odśwież") }
             }
             }
         }
@@ -594,7 +614,7 @@ private fun RingRow(
             caseLine?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             info?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
-        OutlinedButton(onClick = onRemove) { Text("Forget") }
+        OutlinedButton(onClick = onRemove) { Text("Zapomnij") }
     }
 }
 
@@ -613,24 +633,24 @@ private fun TodayCard(vm: MainViewModel) {
 
     LaunchedEffect(Unit) { vm.refreshToday() }
 
-    SectionCard("Today") {
+    SectionCard("Dzisiaj") {
         val goal = ui.stepGoal
-        Text("$steps steps", style = MaterialTheme.typography.headlineSmall)
+        Text("$steps kroków", style = MaterialTheme.typography.headlineSmall)
         LinearProgressIndicator(
             progress = { if (goal > 0) (steps.toFloat() / goal).coerceIn(0f, 1f) else 0f },
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            if (steps >= goal) "Goal of $goal reached" else "${goal - steps} to go of $goal",
+            if (steps >= goal) "Cel $goal osiągnięty" else "Do celu brakuje ${goal - steps} z $goal",
             style = MaterialTheme.typography.bodySmall,
         )
         resting?.let {
-            Text("Resting heart rate  $it bpm", style = MaterialTheme.typography.bodyMedium)
+            Text("Tętno spoczynkowe  $it bpm", style = MaterialTheme.typography.bodyMedium)
         }
         if (ui.weatherEnabled) {
             outdoor?.let {
                 Text(
-                    "Outside  ${"%.0f".format(it.tempC)} °C" + (ui.weatherLocation?.let { place -> " · $place" } ?: ""),
+                    "Na zewnątrz  ${"%.0f".format(it.tempC)} °C" + (ui.weatherLocation?.let { place -> " · $place" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
