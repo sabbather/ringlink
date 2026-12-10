@@ -693,6 +693,7 @@ class RingService : Service() {
                 delay(AUTO_HR_TICK_MS)
                 val s = Settings(this@RingService)
                 if (!s.autoHrEnabled) continue
+                if (FrameSniffer.hrSuppressed) continue
                 if (liveActive) continue
                 if (measuring.isLocked || syncing.isLocked) continue
                 val now = System.currentTimeMillis()

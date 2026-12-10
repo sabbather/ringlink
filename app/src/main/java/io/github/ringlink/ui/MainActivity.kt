@@ -63,6 +63,9 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra("sniff")?.toIntOrNull()?.let {
             io.github.ringlink.ble.FrameSniffer.start(it)
         }
+        intent?.getStringExtra("nohr")?.toIntOrNull()?.let {
+            io.github.ringlink.ble.FrameSniffer.suppressHeartRate(it)
+        }
         setContent {
             // Motyw podąża za systemem: ciemny system = ciemna aplikacja.
             val dark = isSystemInDarkTheme()

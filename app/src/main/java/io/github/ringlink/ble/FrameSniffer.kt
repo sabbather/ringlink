@@ -12,6 +12,16 @@ import io.github.ringlink.L
 object FrameSniffer {
 
     @Volatile private var untilMs = 0L
+    @Volatile private var hrQuietUntilMs = 0L
+
+    /** Wstrzymanie auto-pomiaru (czysty test nasłuchu: bez ramek 0x15). */
+    val hrSuppressed: Boolean
+        get() = System.currentTimeMillis() < hrQuietUntilMs
+
+    fun suppressHeartRate(minutes: Int) {
+        hrQuietUntilMs = System.currentTimeMillis() + minutes * 60_000L
+        L.i("sniff: auto-pomiar wstrzymany na $minutes min")
+    }
 
     val active: Boolean
         get() = System.currentTimeMillis() < untilMs
