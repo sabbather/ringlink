@@ -63,6 +63,10 @@ class RingStatusWidget : AppWidgetProvider() {
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        ids.firstOrNull()?.let { id ->
+            maxHeightDp = manager.getAppWidgetOptions(id)
+                .getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        }
         val pending = goAsync()
         scope.launch {
             try {
@@ -74,6 +78,7 @@ class RingStatusWidget : AppWidgetProvider() {
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: android.os.Bundle) {
+        maxHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
         request(context)
     }
 
@@ -83,6 +88,18 @@ class RingStatusWidget : AppWidgetProvider() {
         private val dirty = AtomicBoolean(false)
         @Volatile private var lastDrawn: List<String>? = null
         @Volatile private var dueJob: Job? = null
+        /** Wysokość przydzielona przez launcher (dp); 0 = nieznana. */
+        @Volatile private var maxHeightDp = 0
+
+        /** Bloki w kolejności ważności; wysokości muszą zgadzać się z layoutem. */
+        private val BLOCKS = listOf(
+            "sleep" to 84,
+            "hr" to 104,
+            "spo2" to 98,
+            "hrv" to 98,
+            "stress" to 98,
+            "steps" to 92,
+        )
 
         private data class Row(val root: Int, val name: Int, val battery: Int, val status: Int, val case: Int, val line: Int)
 
@@ -170,7 +187,10 @@ class RingStatusWidget : AppWidgetProvider() {
                     .joinToString("|")
             }
             if (force || words != lastDrawn) {
-                manager.updateAppWidget(ids, views(context, tiles, low, now, running, title, charts(context, settings, now)))
+                manager.updateAppWidget(
+                    ids,
+                    views(context, tiles, low, now, running, title, charts(context, settings, now)),
+                )
                 lastDrawn = words
             }
             RingTileText.nextChange(tiles, now)
@@ -250,7 +270,7 @@ class RingStatusWidget : AppWidgetProvider() {
                 v.setTextViewText(row.case, case ?: "")
             }
             v.setOnClickPendingIntent(android.R.id.background, openApp(context))
-            applyCharts(context, v, charts)
+            applyCharts(context, v, charts, tiles.size)
             return v
         }
 
@@ -335,12 +355,36 @@ class RingStatusWidget : AppWidgetProvider() {
             return last7.map { it.key } to last7.map { it.value }
         }
 
-        private fun applyCharts(context: Context, v: RemoteViews, charts: Charts?) {
+        private fun applyCharts(
+            context: Context,
+            v: RemoteViews,
+            charts: Charts?,
+            rows: Int = 1,
+        ) {
             v.setViewVisibility(R.id.widget_charts, if (charts == null) View.GONE else View.VISIBLE)
             if (charts == null) return
 
+            // Ile bloków realnie się mieści? Nagłówek: tytuł + wiersze pierścieni.
+            // Bez tej wiedzy launcher po prostu obcinał ostatni wykres.
+            val headerDp = 56 + 40 * rows.coerceAtLeast(1)
+            val budget = (if (maxHeightDp > 0) maxHeightDp else 720) - headerDp
+            var used = 0
+            val visible = HashSet<String>()
+            for ((name, dp) in BLOCKS) {
+                if (used + dp > budget) break
+                visible += name
+                used += dp
+            }
+            fun show(id: Int, on: Boolean) = v.setViewVisibility(id, if (on) View.VISIBLE else View.GONE)
+            show(R.id.chart_sleep, "sleep" in visible)
+            show(R.id.chart_hr, "hr" in visible)
+            show(R.id.chart_spo2, "spo2" in visible)
+            show(R.id.chart_hrv, "hrv" in visible)
+            show(R.id.chart_stress, "stress" in visible)
+            show(R.id.chart_steps, "steps" in visible)
+
             // Sen: kafelki nocy + średnia i deficyt wobec celu (domyślnie 8 h).
-            val sleepVisible = charts.sleepHours.isNotEmpty()
+            val sleepVisible = charts.sleepHours.isNotEmpty() && "sleep" in visible
             v.setViewVisibility(R.id.chart_sleep, if (sleepVisible) View.VISIBLE else View.GONE)
             if (sleepVisible) {
                 val target = Settings(context).sleepTargetMinutes / 60.0
@@ -362,11 +406,11 @@ class RingStatusWidget : AppWidgetProvider() {
                 )
             }
 
-            setChart(v, context, charts.hr, R.id.chart_hr, R.color.chart_hr, "HR", "", "HR", 0)
-            setChart(v, context, charts.spo2, R.id.chart_spo2, R.color.chart_spo2, "SpO₂", "%", "SpO₂", 0)
-            setChart(v, context, charts.hrv, R.id.chart_hrv, R.color.chart_hrv, "HRV", " ms", "HRV", 0)
-            setChart(v, context, charts.stress, R.id.chart_stress, R.color.chart_stress, "Stres", "", "Stres", 0)
-            setChart(v, context, charts.steps, R.id.chart_steps, R.color.chart_steps, "Kroki ${charts.stepsTotal}", "", "Kroki", 0)
+            if ("hr" in visible) setChart(v, context, charts.hr, R.id.chart_hr, R.color.chart_hr, "HR", "", "HR", 0)
+            if ("spo2" in visible) setChart(v, context, charts.spo2, R.id.chart_spo2, R.color.chart_spo2, "SpO₂", "%", "SpO₂", 0)
+            if ("hrv" in visible) setChart(v, context, charts.hrv, R.id.chart_hrv, R.color.chart_hrv, "HRV", " ms", "HRV", 0)
+            if ("stress" in visible) setChart(v, context, charts.stress, R.id.chart_stress, R.color.chart_stress, "Stres", "", "Stres", 0)
+            if ("steps" in visible) setChart(v, context, charts.steps, R.id.chart_steps, R.color.chart_steps, "Kroki ${charts.stepsTotal}", "", "Kroki", 0)
         }
 
         private fun one(v: Double): String =
@@ -396,7 +440,10 @@ class RingStatusWidget : AppWidgetProvider() {
             }
             v.setImageViewBitmap(
                 imageId,
-                Sparkline.render(points, context.getColor(colorRes), unit, decimals, title),
+                Sparkline.render(
+                    points, context.getColor(colorRes), unit, decimals, title,
+                    context.getColor(R.color.widget_text),
+                ),
             )
         }
 

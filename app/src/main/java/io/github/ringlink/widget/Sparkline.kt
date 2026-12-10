@@ -37,6 +37,7 @@ object Sparkline {
         unit: String,
         decimals: Int = 0,
         title: String? = null,
+        titleColor: Int = 0xFF1C1B1F.toInt(),
     ): Bitmap {
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -59,7 +60,7 @@ object Sparkline {
         val top = if (title == null) TOP else TOP + 46f
         if (title != null) {
             canvas.drawText(title, LEFT, 44f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = 0xFF1C1B1F.toInt()
+                this.color = titleColor
                 textSize = 34f
                 isFakeBoldText = true
             })
