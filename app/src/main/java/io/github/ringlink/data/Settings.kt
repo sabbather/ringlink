@@ -188,11 +188,7 @@ class Settings(context: Context) {
         prefs.edit { putBoolean(KEY_QUIET_MIGRATED, true) }
     }
 
-    fun isQuietHour(hour: Int): Boolean {
-        val from = quietFromHour
-        val to = quietToHour
-        return if (from <= to) hour in from until to else hour >= from || hour < to
-    }
+    fun isQuietHour(hour: Int): Boolean = QuietHours.isQuiet(hour, quietFromHour, quietToHour)
 
     // --- upload do własnego serwera (Frodo) ------------------------------------------------
 

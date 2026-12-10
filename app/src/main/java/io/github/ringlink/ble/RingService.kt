@@ -683,8 +683,8 @@ class RingService : Service() {
      * pomiar zatrzymuje i przywraca pętlę idle, bierze locki i wysyła wyłącznie udokumentowane
      * `06 01 00` / `95 00 00` (R02 — żadnych nowych opcodów).
      *
-     * Nie mierzy, gdy: pomiar/sync już trwa, pierścień jest na ładowarce, albo użytkownik
-     * wyłączył auto-pomiar w W3-min.
+     * Nie mierzy, gdy: pomiar/sync już trwa, pierścień jest na ładowarce, trwają godziny
+     * ciszy, albo użytkownik wyłączył auto-pomiar w W3-min.
      */
     private fun startAutoHeartRate() {
         if (autoHrJob?.isActive == true) return
@@ -693,6 +693,9 @@ class RingService : Service() {
                 delay(AUTO_HR_TICK_MS)
                 val s = Settings(this@RingService)
                 if (!s.autoHrEnabled) continue
+                // Nocą pierścień sam mierzy tętno, HRV i SpO₂ do epok snu. Pomiar z apki dodaje
+                // do tego tylko włączany co 2,5 min pomiar PPG — zużycie baterii pierścienia.
+                if (s.isQuietHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) continue
                 if (FrameSniffer.hrSuppressed) continue
                 if (liveActive) continue
                 if (measuring.isLocked || syncing.isLocked) continue

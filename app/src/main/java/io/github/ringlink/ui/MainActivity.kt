@@ -348,7 +348,9 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 Text(
                     "2,5 min to fabryczny interwał: tyle pierścień sam próbkuje tętno do epok. " +
                         "Krótszy interwał = świeższe dane, ale większe zużycie baterii. " +
-                        "Pierścień na ładowarce nie jest mierzony, a pomiar trwa ~30 s.",
+                        "Pierścień na ładowarce nie jest mierzony, a pomiar trwa ~30 s. " +
+                        "W godzinach ciszy (22–7) pomiar nie działa — nocą pierścień sam mierzy " +
+                        "tętno do epok snu.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text("Tryb live", style = MaterialTheme.typography.titleSmall)
