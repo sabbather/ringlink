@@ -616,17 +616,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Nazwa pierścienia widoczna w apce i na widżecie („FC42" → „FRODO"). */
-    /** Nasłuch ramek na 10 min — sprawdzenie, czy pierścień reaguje na stukanie. */
-    fun startSniff() {
-        io.github.ringlink.ble.FrameSniffer.start(10)
-        _ui.update { it.copy(serverStatus = "Nasłuch ramek: 10 min — stukaj w pierścień") }
-    }
-
-    fun stopSniff() {
-        io.github.ringlink.ble.FrameSniffer.stop()
-        _ui.update { it.copy(serverStatus = "Nasłuch wyłączony") }
-    }
-
     fun setRingAlias(address: String?, alias: String) {
         val target = address ?: settings.primaryAddress ?: return
         settings.setAlias(target, alias)

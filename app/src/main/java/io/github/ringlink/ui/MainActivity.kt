@@ -59,13 +59,6 @@ import java.util.Date
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Debug: `adb shell am start ... -e sniff 10` włącza nasłuch ramek na 10 min.
-        intent?.getStringExtra("sniff")?.toIntOrNull()?.let {
-            io.github.ringlink.ble.FrameSniffer.start(it)
-        }
-        intent?.getStringExtra("nohr")?.toIntOrNull()?.let {
-            io.github.ringlink.ble.FrameSniffer.suppressHeartRate(it)
-        }
         setContent {
             // Motyw podąża za systemem: ciemny system = ciemna aplikacja.
             val dark = isSystemInDarkTheme()
@@ -362,15 +355,6 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 OutlinedButton(onClick = { vm.requestBatteryExemption() }, Modifier.fillMaxWidth()) {
                     Text("Wyłącz optymalizację baterii")
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { vm.startSniff() }) { Text("Nasłuch ramek 10 min") }
-                    OutlinedButton(onClick = { vm.stopSniff() }) { Text("Stop nasłuchu") }
-                }
-                Text(
-                    "Nasłuch tylko odbiera ramki z pierścienia — nic nie wysyła. Służy sprawdzeniu, " +
-                        "czy pierścień reaguje na stukanie (gesty).",
-                    style = MaterialTheme.typography.bodySmall,
-                )
                 Text(
                     "Huawei i podobne ROM-y usypiają usługi w tle — wtedy tętno na widżecie " +
                         "się nie odświeża i noc może się nie zsynchronizować. Wyłączenie " +

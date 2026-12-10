@@ -138,7 +138,6 @@ class RingBleClient(private val context: Context) : RingTransport {
             value: ByteArray,
         ) {
             if (ch.uuid == NOTIFY_CHAR) {
-                FrameSniffer.log(value)
                 incoming.trySend(value)
             }
         }
@@ -147,7 +146,6 @@ class RingBleClient(private val context: Context) : RingTransport {
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic) {
             if (ch.uuid == NOTIFY_CHAR) ch.value?.let {
-                FrameSniffer.log(it)
                 incoming.trySend(it.copyOf())
             }
         }

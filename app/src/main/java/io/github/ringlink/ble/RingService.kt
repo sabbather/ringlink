@@ -696,7 +696,6 @@ class RingService : Service() {
                 // Nocą pierścień sam mierzy tętno, HRV i SpO₂ do epok snu. Pomiar z apki dodaje
                 // do tego tylko włączany co 2,5 min pomiar PPG — zużycie baterii pierścienia.
                 if (s.isQuietHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) continue
-                if (FrameSniffer.hrSuppressed) continue
                 if (liveActive) continue
                 if (measuring.isLocked || syncing.isLocked) continue
                 val now = System.currentTimeMillis()
