@@ -136,6 +136,9 @@ class RingService : Service() {
         }
         startForegroundNotification()
         publishRings()
+        // Po restarcie usługi stary komunikat (np. „No reading") nie ma już sensu —
+        // dotyczył poprzedniego procesu i tylko mylił.
+        state.value = state.value.copy(measuring = null, status = "Łączę z pierścieniem…")
         val phoneFilter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
@@ -1055,7 +1058,7 @@ class RingService : Service() {
                 status = if (result != null) {
                     "${mode.label}: $result${if (mode == LiveMode.SPO2) "%" else " bpm"}"
                 } else {
-                    "No reading — make sure the ring is snug on your finger"
+                    "Brak odczytu — sprawdź, czy pierścień jest na palcu"
                 },
             )
             L.i("live ${mode.name} result=$result")

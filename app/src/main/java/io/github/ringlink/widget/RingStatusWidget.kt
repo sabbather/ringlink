@@ -64,8 +64,9 @@ class RingStatusWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.firstOrNull()?.let { id ->
-            maxHeightDp = manager.getAppWidgetOptions(id)
-                .getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            val opts = manager.getAppWidgetOptions(id)
+            maxHeightDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            maxWidthDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
         }
         val pending = goAsync()
         scope.launch {
@@ -79,6 +80,7 @@ class RingStatusWidget : AppWidgetProvider() {
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: android.os.Bundle) {
         maxHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        maxWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
         request(context)
     }
 
@@ -90,6 +92,7 @@ class RingStatusWidget : AppWidgetProvider() {
         @Volatile private var dueJob: Job? = null
         /** Wysokość przydzielona przez launcher (dp); 0 = nieznana. */
         @Volatile private var maxHeightDp = 0
+        @Volatile private var maxWidthDp = 0
 
         /** Bloki w kolejności ważności; wysokości muszą zgadzać się z layoutem. */
         private val BLOCKS = listOf(
@@ -119,16 +122,18 @@ class RingStatusWidget : AppWidgetProvider() {
         private const val CHART_HOURS = 12L
 
         /** Gotowe do wstawienia wykresy: wartości + podpis. */
-        /** Serie do wykresów: (czas w ms, wartość) oraz słupki snu. */
+        /** Dane jednego odświeżenia: serie w koszykach 15 min + noce + kafelki snu. */
         private data class Charts(
-            val hr: List<Pair<Long, Float>>,
-            val spo2: List<Pair<Long, Float>>,
-            val hrv: List<Pair<Long, Float>>,
-            val stress: List<Pair<Long, Float>>,
-            val steps: List<Pair<Long, Float>>,
-            val stepsTotal: Int,
+            val from: Long,
+            val to: Long,
+            val hr: List<ComboChart.Point>,
+            val spo2: List<ComboChart.Point>,
+            val hrv: List<ComboChart.Point>,
+            val stress: List<ComboChart.Point>,
+            val nights: List<ComboChart.Night>,
             val sleepLabels: List<String>,
             val sleepHours: List<Float>,
+            val coverage: String,
         )
 
         /**
@@ -279,116 +284,112 @@ class RingStatusWidget : AppWidgetProvider() {
         }
 
         /**
-         * Serie do wykresów: 12 h metryk + 7 nocy snu.
+         * Dane do widżetu: 12 h metryk w koszykach 15 min + kafelki snu + noce (tło).
          *
-         * Wszystko, co pierścień realnie mierzy: tętno, SpO₂, HRV/RMSSD (epoki 0x4c), kroki
-         * (deskryptory). Stres to jawny wskaźnik z HRV+tętna (patrz [Stress]) — nie pomiar
-         * producenta. Ciśnienia nie ma na wire.
+         * Koszyki, bo surowe epoki HR są zaszumione (58→124 w ciągu dnia) — mediana i pasmo
+         * min–max pokazują trend, nie sejsmograf. HRV i stres zostają punktami: są rzadkie.
          */
         private suspend fun charts(context: Context, settings: Settings, now: Long): Charts? {
             val primary = settings.primaryAddress ?: return null
             val dao = RingDatabase.get(context).dao()
-            val fromCounter = (now / 1000 - settings.epochAnchor) - CHART_HOURS * 3600
-            val epochs = dao.epochsForRingSince(primary, fromCounter)
+            val from = now - CHART_HOURS * 3_600_000
+            val epochs = runCatching {
+                dao.epochsForRingSince(primary, (now / 1000 - settings.epochAnchor) - CHART_HOURS * 3600)
+            }.getOrDefault(emptyList()).filter { e ->
+                val t = (e.counter + settings.epochAnchor) * 1000L
+                t in from..now
+            }
 
-            fun tsOf(counter: Long) = (counter + settings.epochAnchor) * 1000L
-            fun series(sel: (EpochEntity) -> Int?): List<Pair<Long, Float>> =
-                epochs.mapNotNull { e -> sel(e)?.let { tsOf(e.counter) to it.toFloat() } }
+            fun ts(e: EpochEntity) = (e.counter + settings.epochAnchor) * 1000L
 
-            // Tętno: epoki (z synku) + pojedyncze pomiary (co 2,5 min) — inaczej wykres
-            // kończył się na ostatnim syncu, choć pomiary lecą dalej.
-            val liveHr = runCatching {
-                dao.liveHrSince(primary, now - CHART_HOURS * 3_600_000)
-            }.getOrDefault(emptyList()).map { it.at to it.hr.toFloat() }
-            val hr = (series { it.heartRate } + liveHr).sortedBy { it.first }
-            val spo2 = series { it.spo2 }
-            val hrv = series { it.hrvRmssd }
+            val hrRaw = epochs.mapNotNull { e -> e.heartRate?.let { ts(e) to it.toFloat() } }
+            val spo2Raw = epochs.mapNotNull { e -> e.spo2?.let { ts(e) to it.toFloat() } }
+            val hrvDots = epochs.mapNotNull { e -> e.hrvRmssd?.let { ComboChart.Point(ts(e), it.toFloat()) } }
 
-            // Stres liczony względem median własnego okna — porównujemy do siebie.
             val hrMed = Stress.median(epochs.mapNotNull { it.heartRate })
             val hrvMed = Stress.median(epochs.mapNotNull { it.hrvRmssd })
-            val stress = epochs.mapNotNull { e ->
-                Stress.score(e.heartRate, e.hrvRmssd, hrMed, hrvMed)?.let { tsOf(e.counter) to it.toFloat() }
+            val stressDots = epochs.mapNotNull { e ->
+                Stress.score(e.heartRate, e.hrvRmssd, hrMed, hrvMed)
+                    ?.let { ComboChart.Point(ts(e), it.toFloat()) }
             }
 
-            val states = runCatching {
-                dao.deviceStatesSince(primary, now - CHART_HOURS * 3_600_000)
-            }.getOrDefault(emptyList()).sortedBy { it.recordedAt }
+            // Dzisiejsze pomiary live jako ostatni punkt „teraz" (kropka na końcu linii HR).
+            val liveNow = runCatching { dao.latestLiveHr(primary) }.getOrNull()
+                ?.takeIf { now - it.at < 30 * 60_000L }
+                ?.let { e -> e.hr.toFloat() }
 
-            val steps = ArrayList<Pair<Long, Float>>()
-            var total = 0
-            states.forEachIndexed { i, st ->
-                if (i == 0) return@forEachIndexed
-                val d = st.steps - states[i - 1].steps
-                if (d >= 0) {
-                    steps += st.recordedAt to d.toFloat()
-                    total += d
-                }
-            }
+            val hr = bucket(hrRaw, 15 * 60_000L)
+            val spo2 = bucket(spo2Raw, 15 * 60_000L)
 
-            val (sleepLabels, sleepHours) = sleepWeek(dao, primary, settings, now)
-            if (hr.size < 2 && sleepHours.isEmpty()) return null
-            return Charts(hr, spo2, hrv, stress, steps, total, sleepLabels, sleepHours)
+            val (sleepLabels, sleepHours, sleepNights) = sleepWeek(dao, primary, settings, now)
+            val withHr = epochs.count { it.heartRate != null }
+            val coverage = "$withHr/${epochs.size}"
+
+            val hrPoints = if (liveNow != null) {
+                hr + ComboChart.Point(now, liveNow)
+            } else hr
+
+            if (epochs.isEmpty() && sleepHours.isEmpty()) return null
+            return Charts(
+                from = from, to = now,
+                hr = hrPoints, spo2 = spo2, hrv = hrvDots, stress = stressDots,
+                nights = sleepNights,
+                sleepLabels = sleepLabels, sleepHours = sleepHours,
+                coverage = coverage,
+            )
         }
 
-        /** Sen z ostatnich 7 nocy: słupki „godziny" z etykietą daty pobudki. */
+        /** Mediana + min/max w koszykach — pasmo zamiast surowego szumu. */
+        private fun bucket(points: List<Pair<Long, Float>>, bucketMs: Long): List<ComboChart.Point> =
+            points.groupBy { it.first / bucketMs }
+                .toSortedMap()
+                .map { (k, v) ->
+                    val values = v.map { it.second }.sorted()
+                    ComboChart.Point(
+                        t = k * bucketMs + bucketMs / 2,
+                        v = values[values.size / 2],
+                        lo = values.first(),
+                        hi = values.last(),
+                    )
+                }
+
+        /** Sen z ostatnich 7 nocy: kafelki (data, godziny) + zakresy nocy do cieniowania. */
         private suspend fun sleepWeek(
             dao: io.github.ringlink.data.RingDao,
             ringId: String,
             settings: Settings,
             now: Long,
-        ): Pair<List<String>, List<Float>> {
+        ): Triple<List<String>, List<Float>, List<ComboChart.Night>> {
             val from = (now / 1000 - settings.epochAnchor) - 8 * 86_400L
             val epochs = runCatching { dao.epochsForRingSince(ringId, from) }.getOrDefault(emptyList())
-            if (epochs.isEmpty()) return emptyList<String>() to emptyList()
+            if (epochs.isEmpty()) return Triple(emptyList(), emptyList(), emptyList())
 
             val periods = SleepDetector.detect(
                 epochs.map { SleepInput(it.counter, it.heartRate, it.motionSum) },
             )
             val dayFmt = java.text.SimpleDateFormat("dd.MM", Locale.getDefault())
-            val byNight = linkedMapOf<String, Float>()      // klucz = data pobudki
+            val byNight = linkedMapOf<String, Float>()
+            val nights = ArrayList<ComboChart.Night>()
             periods.forEach { p ->
-                val wake = java.util.Date((p.endCounter + settings.epochAnchor) * 1000L)
-                if (wake.time > now) return@forEach
+                val start = (p.startCounter + settings.epochAnchor) * 1000L
+                val end = (p.endCounter + settings.epochAnchor) * 1000L
+                if (end > now) return@forEach
+                nights += ComboChart.Night(start, end)
                 val hours = p.seconds / 3600f
                 if (hours < 1f) return@forEach
-                val key = dayFmt.format(wake)
+                val key = dayFmt.format(java.util.Date(end))
                 byNight[key] = (byNight[key] ?: 0f) + hours
             }
             val last7 = byNight.entries.toList().takeLast(7)
-            return last7.map { it.key } to last7.map { it.value }
+            return Triple(last7.map { it.key }, last7.map { it.value }, nights)
         }
 
-        private fun applyCharts(
-            context: Context,
-            v: RemoteViews,
-            charts: Charts?,
-            rows: Int = 1,
-        ) {
+        private fun applyCharts(context: Context, v: RemoteViews, charts: Charts?, rows: Int = 1) {
             v.setViewVisibility(R.id.widget_charts, if (charts == null) View.GONE else View.VISIBLE)
             if (charts == null) return
 
-            // Ile bloków realnie się mieści? Nagłówek: tytuł + wiersze pierścieni.
-            // Bez tej wiedzy launcher po prostu obcinał ostatni wykres.
-            val headerDp = 56 + 40 * rows.coerceAtLeast(1)
-            val budget = (if (maxHeightDp > 0) maxHeightDp else 720) - headerDp
-            var used = 0
-            val visible = HashSet<String>()
-            for ((name, dp) in BLOCKS) {
-                if (used + dp > budget) break
-                visible += name
-                used += dp
-            }
-            fun show(id: Int, on: Boolean) = v.setViewVisibility(id, if (on) View.VISIBLE else View.GONE)
-            show(R.id.chart_sleep, "sleep" in visible)
-            show(R.id.chart_hr, "hr" in visible)
-            show(R.id.chart_spo2, "spo2" in visible)
-            show(R.id.chart_hrv, "hrv" in visible)
-            show(R.id.chart_stress, "stress" in visible)
-            show(R.id.chart_steps, "steps" in visible)
-
-            // Sen: kafelki nocy + średnia i deficyt wobec celu (domyślnie 8 h).
-            val sleepVisible = charts.sleepHours.isNotEmpty() && "sleep" in visible
+            // Kafelki snu.
+            val sleepVisible = charts.sleepHours.isNotEmpty()
             v.setViewVisibility(R.id.chart_sleep, if (sleepVisible) View.VISIBLE else View.GONE)
             if (sleepVisible) {
                 val target = Settings(context).sleepTargetMinutes / 60.0
@@ -410,47 +411,49 @@ class RingStatusWidget : AppWidgetProvider() {
                 )
             }
 
-            if ("hr" in visible) setChart(v, context, charts.hr, R.id.chart_hr, R.color.chart_hr, "HR", "", "HR", 0)
-            if ("spo2" in visible) setChart(v, context, charts.spo2, R.id.chart_spo2, R.color.chart_spo2, "SpO₂", "%", "SpO₂", 0)
-            if ("hrv" in visible) setChart(v, context, charts.hrv, R.id.chart_hrv, R.color.chart_hrv, "HRV", " ms", "HRV", 0)
-            if ("stress" in visible) setChart(v, context, charts.stress, R.id.chart_stress, R.color.chart_stress, "Stres", "", "Stres", 0)
-            if ("steps" in visible) setChart(v, context, charts.steps, R.id.chart_steps, R.color.chart_steps, "Kroki ${charts.stepsTotal}", "", "Kroki", 0)
+            // Jeden wykres zbiorczy wypełniający resztę wysokości.
+            val wDp = if (maxWidthDp > 0) maxWidthDp else 360
+            val availableDp = (if (maxHeightDp > 0) maxHeightDp else 720) -
+                (56 + 40 * rows.coerceAtLeast(1)) - (if (sleepVisible) 84 else 0) - 12
+            if (availableDp < 200) {
+                v.setViewVisibility(R.id.chart_combo, View.GONE)
+                return
+            }
+            v.setViewVisibility(R.id.chart_combo, View.VISIBLE)
+            val heightPx = (ComboChart.W * (availableDp.toFloat() / wDp)).toInt().coerceIn(260, 2200)
+
+            val strips = ArrayList<ComboChart.Strip>()
+            if (charts.hr.size >= 2) strips += ComboChart.Strip(
+                "HR ${charts.hr.minOf { it.lo ?: it.v }.toInt()}–${charts.hr.maxOf { it.hi ?: it.v }.toInt()}" +
+                    " · ${charts.coverage} epok",
+                context.getColor(R.color.chart_hr), ComboChart.Mode.BAND, charts.hr,
+            )
+            if (charts.spo2.size >= 2) strips += ComboChart.Strip(
+                "SpO₂ ${charts.spo2.minOf { it.lo ?: it.v }.toInt()}–${charts.spo2.maxOf { it.hi ?: it.v }.toInt()}%",
+                context.getColor(R.color.chart_spo2), ComboChart.Mode.BAND, charts.spo2,
+            )
+            if (charts.hrv.size >= 2) strips += ComboChart.Strip(
+                "HRV śr. ${charts.hrv.map { it.v }.average().toInt()} ms · ${charts.hrv.size} pkt",
+                context.getColor(R.color.chart_hrv), ComboChart.Mode.DOTS, charts.hrv,
+            )
+            if (charts.stress.size >= 2) strips += ComboChart.Strip(
+                "Stres śr. ${charts.stress.map { it.v }.average().toInt()}",
+                context.getColor(R.color.chart_stress), ComboChart.Mode.DOTS, charts.stress,
+            )
+
+            v.setImageViewBitmap(
+                R.id.chart_combo,
+                ComboChart.render(
+                    strips, charts.from, charts.to, charts.nights,
+                    context.getColor(R.color.widget_text),
+                    context.getColor(R.color.widget_dim),
+                    heightPx,
+                ),
+            )
         }
 
         private fun one(v: Double): String =
             String.format(Locale.US, "%.1f", v).replace('.', ',')
-
-        /** Jeden blok: tytuł z zakresem i średnią rysowany w bitmapie; brak danych = ukryty. */
-        private fun setChart(
-            v: RemoteViews,
-            context: Context,
-            points: List<Pair<Long, Float>>,
-            imageId: Int,
-            colorRes: Int,
-            label: String,
-            unit: String,
-            titlePrefix: String,
-            decimals: Int,
-        ) {
-            val visible = points.size >= 2
-            v.setViewVisibility(imageId, if (visible) View.VISIBLE else View.GONE)
-            if (!visible) return
-            val vals = points.map { it.second }
-            val title = if (unit.isEmpty() && label.startsWith("Kroki")) {
-                "$label · ${CHART_HOURS} h"
-            } else {
-                "$titlePrefix ${vals.min().toInt()}–${vals.max().toInt()}$unit · śr. " +
-                    "${vals.average().toInt()}$unit (${CHART_HOURS} h)"
-            }
-            v.setImageViewBitmap(
-                imageId,
-                Sparkline.render(
-                    points, context.getColor(colorRes), unit, decimals, title,
-                    context.getColor(R.color.widget_text),
-                    maxGapMs = 12 * 60_000L,
-                ),
-            )
-        }
 
         private fun compactViews(context: Context, tiles: List<RingTile>, low: Int, now: Long, running: Boolean): RemoteViews {
             val v = RemoteViews(context.packageName, R.layout.widget_ring_status_compact)

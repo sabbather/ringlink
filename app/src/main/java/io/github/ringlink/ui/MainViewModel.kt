@@ -153,6 +153,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectWindow(w: HistoryWindow) { window.value = w }
 
+    /** Kotwica czasu epok — do przeliczania counterów na daty w ekranach metryk. */
+    fun epochAnchor(): Long = settings.epochAnchor
+
+    /** Cel snu (minuty) — ekran snu pokazuje deficyt wobec niego. */
+    fun sleepTargetMinutes(): Int = settings.sleepTargetMinutes
+
     private val names = RingNames(app, settings)
 
     /** Name for any ring that has history, configured or not. */

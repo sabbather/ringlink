@@ -1,35 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Panele widżetu. Podpisy są rysowane wewnątrz bitmap (oszczędza wysokość),
-     więc każdy blok to tylko ImageView. Bloki bez danych są ukrywane. -->
+<!-- Kafelki snu + jeden wykres zbiorczy (wspólna oś czasu).
+     Wykres ma weight=1, więc wypełnia dokładnie tyle miejsca, ile daje launcher. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_charts"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:layout_marginTop="6dp"
     android:orientation="vertical"
     android:visibility="gone">
 
-    <ImageView android:id="@+id/chart_sleep" android:layout_width="match_parent"
-        android:layout_height="84dp" android:adjustViewBounds="true"
-        android:contentDescription="@string/widget_chart_sleep" android:scaleType="fitXY" />
+    <ImageView
+        android:id="@+id/chart_sleep"
+        android:layout_width="match_parent"
+        android:layout_height="84dp"
+        android:adjustViewBounds="true"
+        android:contentDescription="@string/widget_chart_sleep"
+        android:scaleType="fitXY" />
 
-    <ImageView android:id="@+id/chart_hr" android:layout_width="match_parent"
-        android:layout_height="104dp" android:adjustViewBounds="true"
-        android:contentDescription="@string/widget_chart_hr" android:scaleType="fitXY" />
-
-    <ImageView android:id="@+id/chart_spo2" android:layout_width="match_parent"
-        android:layout_height="98dp" android:adjustViewBounds="true"
-        android:contentDescription="@string/widget_chart_spo2" android:scaleType="fitXY" />
-
-    <ImageView android:id="@+id/chart_hrv" android:layout_width="match_parent"
-        android:layout_height="98dp" android:adjustViewBounds="true"
-        android:contentDescription="@string/widget_chart_hrv" android:scaleType="fitXY" />
-
-    <ImageView android:id="@+id/chart_stress" android:layout_width="match_parent"
-        android:layout_height="98dp" android:adjustViewBounds="true"
-        android:contentDescription="@string/widget_chart_stress" android:scaleType="fitXY" />
-
-    <ImageView android:id="@+id/chart_steps" android:layout_width="match_parent"
-        android:layout_height="92dp" android:adjustViewBounds="true"
-        android:contentDescription="@string/widget_chart_steps" android:scaleType="fitXY" />
+    <ImageView
+        android:id="@+id/chart_combo"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="4dp"
+        android:adjustViewBounds="true"
+        android:contentDescription="@string/widget_chart_hr"
+        android:scaleType="fitXY" />
 </LinearLayout>

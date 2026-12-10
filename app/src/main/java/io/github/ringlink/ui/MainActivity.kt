@@ -28,8 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -99,6 +98,9 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
     ) { vm.refresh() }
 
     var tab by remember { mutableIntStateOf(0) }
+    val rows by vm.visibleHistory.collectAsState()
+    val window by vm.selectedWindow.collectAsState()
+    val tabs = listOf("Status", "Tętno", "HRV", "SpO₂", "Sen", "Kroki", "Historia")
 
     Scaffold(topBar = { TopAppBar(title = { Text("RingLink") }) }) { padding ->
         Column(
@@ -106,10 +108,14 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 .padding(padding)
                 .fillMaxSize(),
         ) {
-            TabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Status") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Steps") })
-                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("History") })
+            ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
+                tabs.forEachIndexed { i, label ->
+                    androidx.compose.material3.Tab(
+                        selected = tab == i,
+                        onClick = { tab = i },
+                        text = { Text(label) },
+                    )
+                }
             }
             Column(
                 Modifier
@@ -118,13 +124,13 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (tab == 1) {
-                    StepsScreen(vm)
-                    return@Column
-                }
-                if (tab == 2) {
-                    HistoryScreen(vm)
-                    return@Column
+                when (tab) {
+                    1 -> { MetricScreen(rows, vm.epochAnchor(), io.github.ringlink.data.Metric.HR, window); return@Column }
+                    2 -> { MetricScreen(rows, vm.epochAnchor(), io.github.ringlink.data.Metric.HRV, window); return@Column }
+                    3 -> { MetricScreen(rows, vm.epochAnchor(), io.github.ringlink.data.Metric.SPO2, window); return@Column }
+                    4 -> { SleepScreen(vm); return@Column }
+                    5 -> { StepsScreen(vm); return@Column }
+                    6 -> { HistoryScreen(vm); return@Column }
                 }
             TodayCard(vm)
 
