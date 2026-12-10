@@ -328,6 +328,9 @@ interface RingDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLiveHr(row: LiveHrEntity)
 
+    @Query("SELECT * FROM live_hr WHERE ringId = :ringId ORDER BY at DESC LIMIT 1")
+    suspend fun latestLiveHr(ringId: String): LiveHrEntity?
+
     @Query("SELECT * FROM live_hr WHERE ringId = :ringId AND at >= :from ORDER BY at")
     suspend fun liveHrSince(ringId: String, from: Long): List<LiveHrEntity>
 

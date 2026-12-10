@@ -38,6 +38,7 @@ object Sparkline {
         decimals: Int = 0,
         title: String? = null,
         titleColor: Int = 0xFF1C1B1F.toInt(),
+        maxGapMs: Long = 0L,
     ): Bitmap {
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -105,11 +106,19 @@ object Sparkline {
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
+        // Przerwa w danych to przerwa na wykresie, nie prosta linia przez godziny.
         val path = Path()
+        var started = false
         values.forEachIndexed { i, p ->
-            if (i == 0) path.moveTo(x(p.t), y(p.v)) else path.lineTo(x(p.t), y(p.v))
+            val gap = if (i == 0) 0L else p.t - values[i - 1].t
+            if (i == 0 || (maxGapMs > 0 && gap > maxGapMs)) {
+                path.moveTo(x(p.t), y(p.v))
+                started = true
+            } else {
+                path.lineTo(x(p.t), y(p.v))
+            }
         }
-        canvas.drawPath(path, line)
+        if (started) canvas.drawPath(path, line)
 
         // Wypełnienie pod linią — czytelność na małej powierzchni.
         val fill = Path(path).apply {

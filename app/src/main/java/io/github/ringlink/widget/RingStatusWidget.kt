@@ -214,6 +214,9 @@ class RingStatusWidget : AppWidgetProvider() {
                 val judged = state?.skinTemp != null
                 val freshLive = if (ring.address.equals(primary, ignoreCase = true)) liveHr else null
                 val epochHr = dao.latestHeartRate(ring.address)
+                // Pomiar live z bazy: po restarcie usługi stan w pamięci jest pusty,
+                // a ostatni pomiar wciąż jest w Room — bez tego widżet pokazywał „6 godz. temu".
+                val storedLive = dao.latestLiveHr(ring.address)
                 RingTile(
                     name = settings.aliasFor(ring.address) ?: ring.shortName,
                     battery = latest?.batteryPercent ?: state?.battery,
@@ -226,8 +229,9 @@ class RingStatusWidget : AppWidgetProvider() {
                     casePercent = case?.caseBattery,
                     casePlugged = case?.caseCharging == true,
                     caseSeenAt = case?.recordedAt,
-                    hr = freshLive?.value ?: epochHr?.heartRate,
-                    hrAt = freshLive?.at ?: epochHr?.let { (it.counter + settings.epochAnchor) * 1000L },
+                    hr = freshLive?.value ?: storedLive?.hr ?: epochHr?.heartRate,
+                    hrAt = freshLive?.at ?: storedLive?.at
+                    ?: epochHr?.let { (it.counter + settings.epochAnchor) * 1000L },
                 )
             }
         }
@@ -443,6 +447,7 @@ class RingStatusWidget : AppWidgetProvider() {
                 Sparkline.render(
                     points, context.getColor(colorRes), unit, decimals, title,
                     context.getColor(R.color.widget_text),
+                    maxGapMs = 12 * 60_000L,
                 ),
             )
         }

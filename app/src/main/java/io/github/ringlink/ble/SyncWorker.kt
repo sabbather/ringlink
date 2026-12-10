@@ -30,7 +30,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
         val service = RingService.instance
         if (service == null) {
-            L.d("periodic sync: service not running, retrying later")
+            // System mógł ubić foreground service (Huawei). Spróbuj ją podnieść —
+            // inaczej tętno i sync stoją do najbliższego otwarcia apki.
+            L.d("periodic sync: service not running, starting it")
+            runCatching { RingService.start(applicationContext) }
             return Result.retry()
         }
         return try {
