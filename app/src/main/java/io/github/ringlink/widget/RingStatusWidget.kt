@@ -89,6 +89,8 @@ class RingStatusWidget : AppWidgetProvider() {
         private val renderLock = Mutex()
         private val dirty = AtomicBoolean(false)
         @Volatile private var lastDrawn: List<String>? = null
+        /** Kiedy widżet był faktycznie przerysowany — stąd liczy się przerwa do następnego. */
+        @Volatile private var lastDrawnAt: Long? = null
         @Volatile private var dueJob: Job? = null
         /** Wysokość przydzielona przez launcher (dp); 0 = nieznana. */
         @Volatile private var maxHeightDp = 0
@@ -152,6 +154,9 @@ class RingStatusWidget : AppWidgetProvider() {
 
         private suspend fun draw(app: Context, force: Boolean) {
             try {
+                // Zmiany idą seriami (próbka live co ~2 s): najczęściej co 5 s, a najświeższy
+                // stan i tak trafia na ekran przy następnym rysowaniu.
+                if (!force) delay(WidgetThrottle.waitBeforeRedraw(lastDrawnAt, System.currentTimeMillis()))
                 val due = render(app, force)
                 dueJob?.cancel()
                 if (due != null) {
@@ -174,9 +179,9 @@ class RingStatusWidget : AppWidgetProvider() {
             val ids = manager.getAppWidgetIds(ComponentName(context, RingStatusWidget::class.java))
             if (ids.isEmpty()) return@withLock null
             // Nikt nie patrzy (ekran zgaszony): nie rysujemy, ale nie gubimy też żądania —
-            // wracamy z terminem ponowienia, więc świeży pomiar trafi na ekran po odblokowaniu.
+            // wracamy po dłuższej chwili, a włączenie ekranu prosi o rysowanie od razu.
             if (!force && !context.getSystemService(PowerManager::class.java).isInteractive) {
-                return@withLock System.currentTimeMillis() + 20_000L
+                return@withLock System.currentTimeMillis() + WidgetThrottle.SCREEN_OFF_RETRY_MS
             }
             val now = System.currentTimeMillis()
             val settings = Settings(context)
@@ -197,6 +202,7 @@ class RingStatusWidget : AppWidgetProvider() {
                     views(context, tiles, low, now, running, title, charts(context, settings, now)),
                 )
                 lastDrawn = words
+                lastDrawnAt = now
             }
             RingTileText.nextChange(tiles, now)
         }

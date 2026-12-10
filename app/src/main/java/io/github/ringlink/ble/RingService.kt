@@ -1212,39 +1212,30 @@ class RingService : Service() {
      */
     private fun updateNotification() {
         if (!notificationStarted) return
+        val text = notificationText()
+        // Deskryptor przychodzi co 30–60 s, ale prawie nic w powiadomieniu się nie zmienia:
+        // system dostaje je ponownie tylko przy zmianie tekstu (wcześniej ~1000 razy na dobę).
+        if (text == lastNotificationText) return
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        runCatching { nm.notify(NOTIFICATION_ID, buildNotification()) }
+        runCatching { nm.notify(NOTIFICATION_ID, buildNotification(text)) }
+            .onSuccess { lastNotificationText = text }
     }
 
-    private fun buildNotification(): Notification {
+    private fun notificationText(): Pair<String, String> = ServiceNoticeText.of(
+        state.value.rings.map {
+            ServiceNoticeText.Ring(it.name, it.connected, it.battery, it.onCharger, it.worn)
+        },
+    )
+
+    /** Tekst ostatnio przekazany systemowi; bez zmiany powiadomienie nie jest wysyłane ponownie. */
+    @Volatile
+    private var lastNotificationText: Pair<String, String>? = null
+
+    private fun buildNotification(text: Pair<String, String> = notificationText()): Notification {
         notificationStarted = true
-        val rings = state.value.rings
-        val unreachable = rings.filter { !it.connected }
-
-        val title = when {
-            rings.isEmpty() -> "No ring configured"
-            unreachable.isEmpty() -> "Rings connected"
-            unreachable.size == rings.size -> "Ring unreachable"
-            else -> "${unreachable.joinToString(", ") { it.shortName }} unreachable"
-        }
-
-        val detail = rings.joinToString(" · ") { ring ->
-            val charge = ring.battery?.let { "$it%" }
-            // Charging state only becomes known once the ring sends a descriptor, so until then
-            // say nothing about it rather than asserting "worn" on no evidence.
-            val where = when {
-                !ring.connected -> "offline"
-                ring.onCharger -> "charging"
-                ring.battery == null -> "connected"
-                ring.worn -> "worn"
-                else -> "off finger"
-            }
-            listOfNotNull(ring.shortName, charge, where).joinToString(" ")
-        }
-
         return Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle(title)
-            .setContentText(detail.ifEmpty { "Open RingLink to add a ring" })
+            .setContentTitle(text.first)
+            .setContentText(text.second)
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
