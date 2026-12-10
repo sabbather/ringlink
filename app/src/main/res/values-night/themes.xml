@@ -1,0 +1,4 @@
+<resources>
+    <!-- Ciemna wersja motywu okna: tło, pasek statusu i przejścia nie będą białe. -->
+    <style name="Theme.RingLink" parent="android:Theme.Material.NoActionBar" />
+</resources>
