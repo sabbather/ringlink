@@ -169,12 +169,24 @@ class Settings(context: Context) {
      * safer and more complete.
      */
     var quietFromHour: Int
-        get() = prefs.getInt(KEY_QUIET_FROM, 23)
+        get() = prefs.getInt(KEY_QUIET_FROM, 22)
         set(v) = prefs.edit { putInt(KEY_QUIET_FROM, v) }
 
     var quietToHour: Int
-        get() = prefs.getInt(KEY_QUIET_TO, 9)
+        get() = prefs.getInt(KEY_QUIET_TO, 7)
         set(v) = prefs.edit { putInt(KEY_QUIET_TO, v) }
+
+    /**
+     * Stara wersja miała ciszę 23–9, co blokowało poranny sync do 9:00. Migrujemy raz,
+     * ale tylko gdy wartości są dokładnie stare domyślne (użytkownik mógł je zmienić sam).
+     */
+    fun migrateQuietHoursOnce() {
+        if (prefs.getBoolean(KEY_QUIET_MIGRATED, false)) return
+        if (quietFromHour == 23 && quietToHour == 9) {
+            prefs.edit { putInt(KEY_QUIET_FROM, 22); putInt(KEY_QUIET_TO, 7) }
+        }
+        prefs.edit { putBoolean(KEY_QUIET_MIGRATED, true) }
+    }
 
     fun isQuietHour(hour: Int): Boolean {
         val from = quietFromHour
@@ -276,6 +288,7 @@ class Settings(context: Context) {
         const val KEY_MUTED = "muted_packages"
         const val KEY_QUIET_FROM = "quiet_from"
         const val KEY_QUIET_TO = "quiet_to"
+        const val KEY_QUIET_MIGRATED = "quiet_hours_migrated"
         const val KEY_UPLOAD_ENDPOINT = "upload_endpoint"
         const val KEY_UPLOAD_TOKEN = "upload_token"
         const val KEY_LAST_UPLOADED = "last_uploaded_counter_"

@@ -319,7 +319,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // The service holds the rings' links. Opening the app — from the widget saying it is not
         // running, say — is the moment to make sure it does.
-        if (settings.rings.isNotEmpty()) runCatching { RingService.start(app) }
+        if (settings.rings.isNotEmpty()) {
+            runCatching { RingService.start(app) }
+            // Otwarcie apki = użytkownik jest obecny: jeśli dane są stare, ściągnij je teraz,
+            // nie czekając na poranny cykl ani na koniec godzin ciszy.
+            val stale = System.currentTimeMillis() - settings.lastSyncAt > 2 * 3_600_000L
+            if (stale) runCatching { RingService.start(app, RingService.ACTION_SYNC) }
+        }
         repo.epochCount().onEach { n -> _ui.update { it.copy(storedEpochs = n) } }.launchIn(viewModelScope)
         repo.pendingExportCount().onEach { n -> _ui.update { it.copy(pendingExport = n) } }.launchIn(viewModelScope)
         refresh()

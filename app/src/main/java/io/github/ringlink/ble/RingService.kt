@@ -695,9 +695,13 @@ class RingService : Service() {
                 val now = System.currentTimeMillis()
                 if (now - lastAutoHrAt < s.autoHrSeconds * 1000L) continue
 
+                // Tylko pierścień realnie na palcu: zimna skóra (< 30 °C) = leży na biurku,
+                // a pomiar i tak wróci „no reading" — nie ma sensu zajmować linku co 2,5 min.
                 val worn = s.rings.firstOrNull { ring ->
+                    val st = state.value.ringOrNull(ring.address)
                     clientFor(ring.address).isConnected &&
-                        state.value.ringOrNull(ring.address)?.onCharger != true
+                        st?.onCharger != true &&
+                        (st?.skinTemp ?: 0.0) >= 30.0
                 } ?: continue
                 if (!clientFor(worn.address).isConnected) continue
 
@@ -857,7 +861,10 @@ class RingService : Service() {
     }
 
     suspend fun syncAll(force: Boolean) {
-        if (!force && !shouldAutoSync()) return
+        if (!force && !shouldAutoSync()) {
+            L.d("sync skipped: outside the allowed window")
+            return
+        }
         syncing.withLock {
             // Queued behind another sync: that one may have just done what this was for.
             if (!force && !shouldAutoSync()) return@withLock
@@ -875,6 +882,7 @@ class RingService : Service() {
                     }
                     total += syncOne(ring)
                 }
+                L.i("sync done: $total records")
                 settings.epochAnchor = clock.epoch()
                 settings.epochCalibrated = clock.isCalibrated()
                 settings.lastSyncAt = System.currentTimeMillis()
@@ -900,6 +908,8 @@ class RingService : Service() {
         }
         // Noc jest już w bazie — niech sama pojedzie na serwer (bez „Upload now").
         UploadWorker.afterSync(this)
+        // Widżet (wykresy, słupki snu) ma od razu pokazać nowe dane.
+        RingStatusWidget.request(this)
     }
 
     /**

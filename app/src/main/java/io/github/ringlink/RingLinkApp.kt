@@ -20,6 +20,7 @@ class RingLinkApp : Application() {
         // The setting can come back with a restored backup; the receiver follows it.
         WeatherReceiver.sync(this)
         val settings = Settings(this)
+        settings.migrateQuietHoursOnce()
         WeatherStore.enabled = settings.weatherEnabled
         // History is judged by one set of rules, so a change to them reaches all of it.
         if (settings.wearRulesVersion != WearRules.VERSION) {
