@@ -344,7 +344,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         steps.prefsChanged()
         WeatherReceiver.sync(getApplication())
         refreshBackup()
-        val app = getApplication<Application>()
+        // Wszystko, co leży w ustawieniach apki (pierścienie, serwer, tętno w tle), pokazuje się
+        // od razu. Czekało tu na wywołania do innych procesów — raz przez ponad dwie minuty
+        // ekran Status mówił „Nie ma jeszcze żadnego pierścienia" przy połączonym pierścieniu.
+        _ui.update { it.withLocalSettings() }
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             val configured = settings.rings
@@ -352,37 +355,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 configured.any { it.address.equals(c.address, ignoreCase = true) }
             }
             val available = exporter.isAvailable()
-            // Suspends on a Health Connect call; the state is only touched after it returns, and then
-            // atomically, so nothing written meanwhile by another coroutine is overwritten.
-            val granted = runCatching { exporter.hasPermissions() }.getOrDefault(false)
+            // Health Connect bywa niedostępny albo wolny: czekamy najwyżej chwilę, a nie w
+            // nieskończoność — to tylko ikona uprawnień, reszta ekranu od niego nie zależy.
+            val granted = withTimeoutOrNull(HEALTH_CONNECT_TIMEOUT_MS) {
+                runCatching { exporter.hasPermissions() }.getOrDefault(false)
+            } ?: false
+            // Atomicznie: nic zapisanego w międzyczasie przez inny koroutine nie zostanie nadpisane.
             _ui.update {
                 it.copy(
-                    rings = configured,
                     candidates = candidates,
                     healthConnectAvailable = available,
                     healthConnectGranted = granted,
-                    notificationAccess = hasNotificationAccess(app),
-                    buzzOnNotifications = settings.buzzOnNotifications,
-                    buzzOnCalls = settings.buzzOnCalls,
-                    exportToHealthConnect = settings.exportToHealthConnect,
-                    estimateSleep = settings.estimateSleep,
-                    stepGoal = settings.stepGoal,
-                    watchEnabled = watch.enabled,
-                    daysSinceExposure = watch.daysSinceExposure,
-                    checkInPending = watch.pendingSince != 0L,
-                    lastCheckIn = watch.lastCheckInAt,
-                    weatherEnabled = settings.weatherEnabled,
-                    weatherLocation = settings.weatherLocation,
-                    weatherReceivedAt = settings.weatherReceivedAt,
-                    uploadEndpoint = settings.uploadEndpoint,
-                    uploadToken = settings.uploadToken,
-                    autoHrEnabled = settings.autoHrEnabled,
-                    autoHrSeconds = settings.autoHrSeconds,
-                    ringAlias = settings.primaryAddress?.let { settings.aliasFor(it) } ?: "",
                 )
             }
         }
     }
+
+    /** Ustawienia czytane wprost z pamięci apki — natychmiastowe, bez innych procesów. */
+    private fun UiState.withLocalSettings(): UiState = copy(
+        rings = settings.rings,
+        notificationAccess = hasNotificationAccess(getApplication()),
+        buzzOnNotifications = settings.buzzOnNotifications,
+        buzzOnCalls = settings.buzzOnCalls,
+        exportToHealthConnect = settings.exportToHealthConnect,
+        estimateSleep = settings.estimateSleep,
+        stepGoal = settings.stepGoal,
+        watchEnabled = watch.enabled,
+        daysSinceExposure = watch.daysSinceExposure,
+        checkInPending = watch.pendingSince != 0L,
+        lastCheckIn = watch.lastCheckInAt,
+        weatherEnabled = settings.weatherEnabled,
+        weatherLocation = settings.weatherLocation,
+        weatherReceivedAt = settings.weatherReceivedAt,
+        uploadEndpoint = settings.uploadEndpoint,
+        uploadToken = settings.uploadToken,
+        autoHrEnabled = settings.autoHrEnabled,
+        autoHrSeconds = settings.autoHrSeconds,
+        ringAlias = settings.primaryAddress?.let { settings.aliasFor(it) } ?: "",
+    )
 
     /**
      * Rings that this phone is already bonded with. BLE bonds live in the Bluetooth stack and are
@@ -752,6 +762,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         const val SCAN_MILLIS = 20_000L
         const val DAY_SECONDS = 24 * 3600L
         const val COFFEE_DOSE_MG = 80
+        /** Najdłużej tyle czeka ekran na odpowiedź Health Connect o uprawnienia. */
+        const val HEALTH_CONNECT_TIMEOUT_MS = 5_000L
     }
 
     private fun hasNotificationAccess(context: Context): Boolean {
