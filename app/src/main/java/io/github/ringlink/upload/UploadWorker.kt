@@ -45,12 +45,14 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 val epochs = dao.epochsForRingSince(ringId, settings.lastUploadedCounter(ringId) + 1)
                 val states = dao.deviceStatesSince(ringId, settings.lastUploadedStateAt(ringId) + 1)
                 val sport = dao.sportSince(ringId, settings.lastUploadedSportCounter(ringId))
-                if (epochs.isEmpty() && states.isEmpty() && sport.isEmpty()) continue
+                val liveHr = dao.liveHrAfter(ringId, settings.lastUploadedLiveHrTs(ringId))
+                if (epochs.isEmpty() && states.isEmpty() && sport.isEmpty() && liveHr.isEmpty()) continue
 
-                val ack = uploader.ingest(ringId, epochs, states, settings.epochAnchor, sport)
+                val ack = uploader.ingest(ringId, epochs, states, settings.epochAnchor, sport, liveHr)
                 ack.epochCounter?.let { settings.setLastUploadedCounter(ringId, it) }
                 ack.descriptorAt?.let { settings.setLastUploadedStateAt(ringId, it) }
                 ack.sportCounter?.let { settings.setLastUploadedSportCounter(ringId, it) }
+                ack.liveHrTs?.let { settings.setLastUploadedLiveHrTs(ringId, it) }
                 L.i("upload: $ringId wysłano ${epochs.size} epok + ${states.size} deskryptorów + ${sport.size} sport")
             } catch (t: Throwable) {
                 L.e("upload nieudany dla $ringId", t)

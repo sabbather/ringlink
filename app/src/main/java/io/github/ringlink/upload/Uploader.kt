@@ -4,6 +4,7 @@ import io.github.ringlink.L
 import io.github.ringlink.data.DeviceStateEntity
 import io.github.ringlink.data.EpochEntity
 import io.github.ringlink.data.RingDao
+import io.github.ringlink.data.LiveHrEntity
 import io.github.ringlink.data.SportEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,6 +28,7 @@ object Payload {
         states: List<DeviceStateEntity>,
         epochAnchor: Long,
         sport: List<SportEntity> = emptyList(),
+        liveHr: List<LiveHrEntity> = emptyList(),
     ): JSONObject {
         val root = JSONObject()
         root.put("ring_id", ringId)
@@ -84,6 +86,17 @@ object Payload {
             root.put("sport", arr)
         }
 
+        if (liveHr.isNotEmpty()) {
+            val arr = JSONArray()
+            for (h in liveHr) {
+                arr.put(JSONObject().apply {
+                    put("ts", h.at)
+                    put("hr", h.hr)
+                })
+            }
+            root.put("live_hr", arr)
+        }
+
         return root
     }
 }
@@ -96,6 +109,7 @@ class Uploader(private val endpoint: String, private val token: String) {
         val epochCounter: Long?,
         val descriptorAt: Long?,
         val sportCounter: Long? = null,
+        val liveHrTs: Long? = null,
     )
 
     suspend fun ingest(
@@ -104,8 +118,9 @@ class Uploader(private val endpoint: String, private val token: String) {
         states: List<DeviceStateEntity>,
         epochAnchor: Long,
         sport: List<SportEntity> = emptyList(),
+        liveHr: List<LiveHrEntity> = emptyList(),
     ): Ack = withContext(Dispatchers.IO) {
-        val body = Payload.build(ringId, epochs, states, epochAnchor, sport).toString()
+        val body = Payload.build(ringId, epochs, states, epochAnchor, sport, liveHr).toString()
         val conn = (URL(endpoint.trimEnd('/') + "/ingest").openConnection() as HttpURLConnection)
         try {
             conn.requestMethod = "POST"
@@ -127,6 +142,7 @@ class Uploader(private val endpoint: String, private val token: String) {
                 epochCounter = ack.longOrNull("epoch"),
                 descriptorAt = ack.longOrNull("descriptor"),
                 sportCounter = ack.longOrNull("sport"),
+                liveHrTs = ack.longOrNull("live_hr"),
             )
         } finally {
             conn.disconnect()

@@ -132,3 +132,16 @@ data class PulseEpoch(val counter: Long, val heartRate: Int?)
 
 /** A docked ring's temperature — the room's, give or take the charger's warmth. */
 data class DockedReading(val recordedAt: Long, val skinTempA: Double)
+
+/**
+ * Pojedynczy pomiar tętna „na żądanie" (auto co 2,5 min albo live co ~2 s).
+ *
+ * Epoki przychodzą dopiero przy synku, więc bez tej tabeli wykres kończył się na ostatnim
+ * syncu. Tu trafia każdy udany pomiar — dzięki temu widżet i serwer widzą tętno na bieżąco.
+ */
+@Entity(tableName = "live_hr", primaryKeys = ["ringId", "at"], indices = [Index("ringId", "at")])
+data class LiveHrEntity(
+    val ringId: String,
+    val at: Long,
+    val hr: Int,
+)

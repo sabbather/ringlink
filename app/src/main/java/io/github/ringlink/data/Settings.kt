@@ -210,6 +210,11 @@ class Settings(context: Context) {
     fun setLastUploadedStateAt(ringId: String, at: Long) =
         prefs.edit { putLong(KEY_LAST_UPLOADED_STATE + ringId, at) }
 
+    /** Ostatni potwierdzony przez serwer timestamp pomiaru tętna (live). */
+    fun lastUploadedLiveHrTs(ringId: String): Long = prefs.getLong(KEY_LAST_UPLOADED_LIVE + ringId, 0)
+    fun setLastUploadedLiveHrTs(ringId: String, ts: Long) =
+        prefs.edit { putLong(KEY_LAST_UPLOADED_LIVE + ringId, ts) }
+
     /** Ostatni potwierdzony przez serwer counter sportu dla danego pierścienia. */
     fun lastUploadedSportCounter(ringId: String): Long = prefs.getLong(KEY_LAST_UPLOADED_SPORT + ringId, 0)
     fun setLastUploadedSportCounter(ringId: String, counter: Long) =
@@ -276,6 +281,7 @@ class Settings(context: Context) {
         const val KEY_LAST_UPLOADED = "last_uploaded_counter_"
         const val KEY_LAST_UPLOADED_STATE = "last_uploaded_state_"
         const val KEY_LAST_UPLOADED_SPORT = "last_uploaded_sport_"
+        const val KEY_LAST_UPLOADED_LIVE = "last_uploaded_live_"
         const val KEY_AUTO_HR = "auto_hr_enabled"
         const val KEY_AUTO_HR_MIN = "auto_hr_minutes"
         const val KEY_AUTO_HR_SEC = "auto_hr_seconds"

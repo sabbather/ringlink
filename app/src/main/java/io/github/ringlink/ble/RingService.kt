@@ -1029,6 +1029,15 @@ class RingService : Service() {
                 RingStatusWidget.request(this@RingService)
             }
 
+            if (result != null && mode == LiveMode.HEART_RATE) {
+                val at = System.currentTimeMillis()
+                runCatching {
+                    RingDatabase.get(this@RingService).dao()
+                        .insertLiveHr(io.github.ringlink.data.LiveHrEntity(ring.address, at, result))
+                    // Retencja: pomiary poza epokami trzymamy 30 dni.
+                    RingDatabase.get(this@RingService).dao().pruneLiveHr(at - 30L * 86_400_000)
+                }.onFailure { L.w("live HR not stored: $it") }
+            }
             state.value = state.value.copy(
                 measuring = null,
                 lastMeasurement = result?.let { LastMeasurement(mode, it, System.currentTimeMillis()) }

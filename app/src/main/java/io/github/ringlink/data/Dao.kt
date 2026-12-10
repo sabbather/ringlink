@@ -323,6 +323,20 @@ interface RingDao {
         if (rows.isNotEmpty()) insertStepQuarters(rows)
     }
 
+    // --- live heart rate ---------------------------------------------------------------------
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLiveHr(row: LiveHrEntity)
+
+    @Query("SELECT * FROM live_hr WHERE ringId = :ringId AND at >= :from ORDER BY at")
+    suspend fun liveHrSince(ringId: String, from: Long): List<LiveHrEntity>
+
+    @Query("SELECT * FROM live_hr WHERE ringId = :ringId AND at > :after ORDER BY at")
+    suspend fun liveHrAfter(ringId: String, after: Long): List<LiveHrEntity>
+
+    @Query("DELETE FROM live_hr WHERE at < :before")
+    suspend fun pruneLiveHr(before: Long)
+
     // --- pending coffee (W2b) ----------------------------------------------------------------
 
     @Insert

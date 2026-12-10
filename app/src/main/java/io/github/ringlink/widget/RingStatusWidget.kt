@@ -271,7 +271,12 @@ class RingStatusWidget : AppWidgetProvider() {
             fun series(sel: (EpochEntity) -> Int?): List<Pair<Long, Float>> =
                 epochs.mapNotNull { e -> sel(e)?.let { tsOf(e.counter) to it.toFloat() } }
 
-            val hr = series { it.heartRate }
+            // Tętno: epoki (z synku) + pojedyncze pomiary (co 2,5 min) — inaczej wykres
+            // kończył się na ostatnim syncu, choć pomiary lecą dalej.
+            val liveHr = runCatching {
+                dao.liveHrSince(primary, now - CHART_HOURS * 3_600_000)
+            }.getOrDefault(emptyList()).map { it.at to it.hr.toFloat() }
+            val hr = (series { it.heartRate } + liveHr).sortedBy { it.first }
             val spo2 = series { it.spo2 }
             val hrv = series { it.hrvRmssd }
 

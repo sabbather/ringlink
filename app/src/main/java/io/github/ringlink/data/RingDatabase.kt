@@ -15,8 +15,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         StepQuarterEntity::class,
         WeatherHourEntity::class,
         PendingCoffeeEntity::class,
+        LiveHrEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class RingDatabase : RoomDatabase() {
@@ -38,6 +39,7 @@ abstract class RingDatabase : RoomDatabase() {
                 migrateToWear(Settings(context)),
                 MIGRATION_6_7,
                 MIGRATION_7_8,
+                MIGRATION_8_9,
             )
                 .build()
                 .also { instance = it }
@@ -77,6 +79,20 @@ abstract class RingDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `pending_coffee` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                         "`ts` INTEGER NOT NULL, `doseMg` INTEGER NOT NULL)",
+                )
+            }
+        }
+
+        /** Pomiar tętna poza epokami — żeby wykres i serwer widziały „teraz", nie ostatni sync. */
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `live_hr` (`ringId` TEXT NOT NULL, " +
+                        "`at` INTEGER NOT NULL, `hr` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`ringId`, `at`))",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_live_hr_ringId_at` ON `live_hr` (`ringId`, `at`)",
                 )
             }
         }
