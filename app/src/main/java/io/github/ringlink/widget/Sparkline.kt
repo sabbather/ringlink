@@ -157,7 +157,8 @@ object Sparkline {
 
         val area = W - LEFT - RIGHT
         val slot = area / values.size
-        val barW = slot * 0.58f
+        // Przy jednym–dwóch słupkach nie rozlewamy ich na całą szerokość.
+        val barW = minOf(slot * 0.58f, area * 0.18f)
         val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
             style = Paint.Style.FILL

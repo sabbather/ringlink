@@ -340,7 +340,7 @@ class RingStatusWidget : AppWidgetProvider() {
             if (charts == null) return
 
             // Sen: słupki z 7 nocy.
-            val sleepVisible = charts.sleepHours.size >= 2
+            val sleepVisible = charts.sleepHours.isNotEmpty()
             v.setViewVisibility(R.id.chart_sleep_caption, if (sleepVisible) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.chart_sleep, if (sleepVisible) View.VISIBLE else View.GONE)
             if (sleepVisible) {

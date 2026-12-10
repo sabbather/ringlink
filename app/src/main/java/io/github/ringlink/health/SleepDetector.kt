@@ -27,8 +27,13 @@ data class SleepPeriod(val startCounter: Long, val endCounter: Long) {
  */
 object SleepDetector {
 
-    /** Motion at or below this means the hand was still; 5 is the hardware floor. */
-    private const val STILL = 6
+    /**
+     * „Bezruch" = dno sprzętowe + margines. Dno liczymy z danych, bo firmware różnią się
+     * wartością spoczynkową: FR05.010/.012 raportują 1 na licznik (suma 5), a FR05.013
+     * raportuje 19 (suma 95). Zaszyta stała 6 zgubiła całą noc na nowszym firmware.
+     */
+    private const val STILL_MARGIN = 10
+    private const val STILL_PERCENTILE = 10
 
     /** How far below the wearer's own resting rate counts as asleep. */
     private const val DIP_BPM = 5
@@ -63,12 +68,16 @@ object SleepDetector {
         // the series: quadratic, and at a 30-day window some 300 million operations with a sort
         // inside each, which freezes whatever thread it lands on. The baseline is a smooth
         // 24-hour statistic, so an hourly grid loses nothing real.
+        val sums = usable.map { it.motion }.sorted()
+        val floor = sums[(sums.size * STILL_PERCENTILE / 100).coerceAtMost(sums.size - 1)]
+        val stillMax = floor + STILL_MARGIN
+
         val baselines = hourlyBaselines(usable)
         val asleep = usable.map { epoch ->
             val baseline = baselines[epoch.counter / BASELINE_BUCKET_SECONDS]
             epoch.counter to (
                 baseline != null &&
-                    epoch.motion <= STILL &&
+                    epoch.motion <= stillMax &&
                     (epoch.heartRate ?: Int.MAX_VALUE) <= baseline - DIP_BPM
                 )
         }
