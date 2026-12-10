@@ -652,16 +652,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Log kawy (fast path, W2b): zapis do bufora + próba natychmiastowej wysyłki. */
     fun logCoffee() {
-        viewModelScope.launch {
-            val dao = RingDatabase.get(getApplication()).dao()
-            dao.insertCoffee(PendingCoffeeEntity(ts = System.currentTimeMillis(), doseMg = COFFEE_DOSE_MG))
-            val endpoint = settings.uploadEndpoint
-            val token = settings.uploadToken
-            if (endpoint.isNotBlank() && token.isNotBlank()) {
-                flushPendingCoffee(dao, Uploader(endpoint, token))
-            }
-            _ui.update { it.copy(serverStatus = "Kawa zapisana") }
-        }
+        io.github.ringlink.upload.CoffeeLog.log(getApplication(), COFFEE_DOSE_MG)
+        _ui.update { it.copy(serverStatus = "Kawa zapisana") }
     }
 
     fun connect() = RingService.start(getApplication())

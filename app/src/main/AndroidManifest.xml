@@ -128,6 +128,29 @@
                 android:resource="@xml/ring_status_widget" />
         </receiver>
 
+        <!-- Kafelki Quick Settings: kawa i sync (zamiast gestów, których ring nie ma). -->
+        <service
+            android:name=".widget.CoffeeTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_coffee"
+            android:label="Kawa"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".widget.SyncTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_sync"
+            android:label="Sync"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".ble.BootReceiver"
             android:exported="true">

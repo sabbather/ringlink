@@ -175,6 +175,8 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                         )
                     }
                     Text(service.status, style = MaterialTheme.typography.bodySmall)
+                    // Dwa rzędy po dwa przyciski: przy trzech w jednym rzędzie polskie
+                    // słowa łamały się w pionie („Połą / cz").
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -183,9 +185,15 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                         Button(
                             onClick = { vm.syncNow() },
                             enabled = !service.syncing,
-                            modifier = Modifier.weight(1.2f),
-                        ) { Text("Sync") }
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Synchronizuj") }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         OutlinedButton(onClick = { vm.testBuzz() }, Modifier.weight(1f)) { Text("Wibruj") }
+                        OutlinedButton(onClick = { vm.findRing() }, Modifier.weight(1f)) { Text("Znajdź") }
                     }
                 }
 
@@ -659,9 +667,9 @@ private fun TodayCard(vm: MainViewModel) {
             }
         }
         Text(
-            "Counted while the phone is connected to the ring: the ring tallies steps a quarter-hour " +
-                "at a time and keeps no step history its sync hands over, so a quarter nobody heard " +
-                "cannot be recovered later.",
+            "Kroki liczone są tylko wtedy, gdy telefon jest połączony z pierścieniem: " +
+                "pierścień zlicza je kwadransami i nie oddaje historii kroków, więc kwadransa, " +
+                "którego nikt nie usłyszał, nie da się odzyskać.",
             style = MaterialTheme.typography.bodySmall,
         )
     }

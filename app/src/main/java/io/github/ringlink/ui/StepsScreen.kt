@@ -61,7 +61,7 @@ fun StepsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val v = view
         if (v == null) {
-            Text("Loading steps…", style = MaterialTheme.typography.bodyMedium)
+            Text("Ładuję kroki…", style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
         TodayStepsCard(v, onFullDayHours = vm.steps::setFullDayHours)
@@ -74,18 +74,18 @@ fun StepsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
 
 @Composable
 private fun TodayStepsCard(v: StepsView, onFullDayHours: (Int) -> Unit) {
-    SectionCard("Today") {
+    SectionCard("Dzisiaj") {
         val steps = v.todayDay.steps
-        Text("${steps.grouped()} steps", style = MaterialTheme.typography.headlineSmall)
+        Text("${steps.grouped()} kroków", style = MaterialTheme.typography.headlineSmall)
         LinearProgressIndicator(
             progress = { if (v.goal > 0) (steps.toFloat() / v.goal).coerceIn(0f, 1f) else 0f },
             modifier = Modifier.fillMaxWidth(),
         )
-        Text("${percent(steps, v.goal)} of the ${v.goal.grouped()} goal", style = MaterialTheme.typography.bodySmall)
+        Text("${percent(steps, v.goal)} celu ${v.goal.grouped()}", style = MaterialTheme.typography.bodySmall)
         val until = v.comparedUntil.format(CLOCK)
         Text(byNowLine(until, v.todayByNow, v.yesterdayByNow), style = MaterialTheme.typography.bodyMedium)
         Text(
-            "Heard ${hoursOf(v.todayDay.heardQuarters)} of the ${hoursOf(v.elapsedQuarters)} so far",
+            "Słyszano ${hoursOf(v.todayDay.heardQuarters)} z ${hoursOf(v.elapsedQuarters)} dotychczas",
             style = MaterialTheme.typography.bodySmall,
         )
         if (v.rings.size > 1) RingLegend(v.rings)
@@ -117,7 +117,7 @@ private fun HoursCard(v: StepsView) {
     val now = v.nowMillis
     val yesterdayColor = ChartColors.steps.copy(alpha = 0.35f)
 
-    SectionCard("Yesterday and today by hour") {
+    SectionCard("Wczoraj i dziś, godzina po godzinie") {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Swatch(yesterdayColor, "Yesterday")
             Swatch(ChartColors.steps, "Today")
@@ -233,7 +233,7 @@ private fun HoursCard(v: StepsView) {
 @Composable
 private fun WeekCard(v: StepsView) {
     var selected by remember(v.today) { mutableIntStateOf(v.week.lastIndex) }
-    SectionCard("Last 7 days") {
+    SectionCard("Ostatnie 7 dni") {
         HourHeatmap(
             rows = v.week.map { dayLabel(it.day.date, v.today) to it.hours },
             selected = selected,
@@ -303,9 +303,9 @@ private fun MonthCard(m: MonthView, v: StepsView) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        m.summary?.let { PeriodLine(it, v) } ?: Text("Nothing heard this month.", style = MaterialTheme.typography.bodySmall)
+        m.summary?.let { PeriodLine(it, v) } ?: Text("Nic nie usłyszano w tym miesiącu.", style = MaterialTheme.typography.bodySmall)
 
-        Text("By week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+        Text("Tydzień po tygodniu", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
         val weekWeights = listOf(1.5f, 1f, 1.1f, 0.8f)
         TableRow(listOf(Cell("Week"), Cell("Total"), Cell("Per full day"), Cell("Full")), weekWeights, header = true)
         m.weeks.forEachIndexed { i, w ->
@@ -328,7 +328,7 @@ private fun MonthCard(m: MonthView, v: StepsView) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Text("By day", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+        Text("Dzień po dniu", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
         val dayWeights = listOf(1.2f, 1f, 0.8f, 0.7f)
         TableRow(listOf(Cell("Day"), Cell("Steps"), Cell("Heard"), Cell("Goal")), dayWeights, header = true)
         m.days.forEachIndexed { i, d ->
@@ -353,10 +353,10 @@ private fun MonthCard(m: MonthView, v: StepsView) {
 
 @Composable
 private fun AllTimeCard(a: AllTimeView, v: StepsView) {
-    SectionCard("Whole period") {
+    SectionCard("Cały okres") {
         val s = a.summary
         if (s == null) {
-            Text("No steps heard yet.", style = MaterialTheme.typography.bodySmall)
+            Text("Brak zarejestrowanych kroków.", style = MaterialTheme.typography.bodySmall)
             return@SectionCard
         }
         Text(
@@ -368,17 +368,17 @@ private fun AllTimeCard(a: AllTimeView, v: StepsView) {
             style = MaterialTheme.typography.bodyMedium,
         )
         s.best?.let {
-            Text("Best day: ${it.date.format(DATE_LONG)} — ${it.steps.grouped()}", style = MaterialTheme.typography.bodySmall)
+            Text("Najlepszy dzień: ${it.date.format(DATE_LONG)} — ${it.steps.grouped()}", style = MaterialTheme.typography.bodySmall)
         }
         a.bestWeek?.let {
-            Text("Best week: ${weekLabel(it)} — ${it.total.grouped()}", style = MaterialTheme.typography.bodySmall)
+            Text("Najlepszy tydzień: ${weekLabel(it)} — ${it.total.grouped()}", style = MaterialTheme.typography.bodySmall)
         }
         Text(
             "Goal streak: ${a.streaks.current} ${days(a.streaks.current)} now · longest ${a.streaks.longest}",
             style = MaterialTheme.typography.bodySmall,
         )
 
-        Text("By month", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+        Text("Miesiąc po miesiącu", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
         val weights = listOf(1.2f, 1.1f, 1.1f, 0.6f, 1.2f)
         TableRow(listOf(Cell("Month"), Cell("Total"), Cell("Per full day"), Cell("Full"), Cell("Best day")), weights, header = true)
         a.months.forEachIndexed { i, (month, p) ->
@@ -401,7 +401,7 @@ private fun AllTimeCard(a: AllTimeView, v: StepsView) {
 private fun PeriodLine(p: PeriodSteps, v: StepsView) {
     val average = p.averagePerFullDay?.let { "${it.grouped()} per full day (${p.fullDays} ${days(p.fullDays)})" }
         ?: "no full day to average"
-    Text("Total ${p.total.grouped()} · $average", style = MaterialTheme.typography.bodyMedium)
+    Text("Razem ${p.total.grouped()} · $average", style = MaterialTheme.typography.bodyMedium)
     p.best?.let {
         Text(
             "Best: ${dayLabel(it.date, v.today)} — ${it.steps.grouped()} · ${p.heardDays} ${days(p.heardDays)} heard",

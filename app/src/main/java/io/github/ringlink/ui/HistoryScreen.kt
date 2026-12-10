@@ -55,7 +55,7 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                 FilterChip(
                     selected = selectedRing == null,
                     onClick = { vm.selectRing(null) },
-                    label = { Text("All rings") },
+                    label = { Text("Wszystkie pierścienie") },
                 )
                 rings.forEach { ring ->
                     FilterChip(
@@ -72,7 +72,7 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         if (rows.isEmpty()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("No data in this window", style = MaterialTheme.typography.titleMedium)
+                    Text("Brak danych w tym oknie", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Sync the ring to pull its history. Note the ring only hands each record " +
                             "over once, so anything the vendor app already collected is gone from " +
@@ -87,14 +87,14 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         summary?.let { s ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Summary", style = MaterialTheme.typography.titleMedium)
-                    Text("${s.samples} records")
+                    Text("Podsumowanie", style = MaterialTheme.typography.titleMedium)
+                    Text("${s.samples} rekordów")
                     s.avgHeartRate?.let {
-                        Text("Heart rate  ${it.toInt()} avg  ·  ${s.minHeartRate}–${s.maxHeartRate} bpm")
+                        Text("Tętno  śr. ${it.toInt()}  ·  ${s.minHeartRate}–${s.maxHeartRate} bpm")
                     }
-                    s.avgHrv?.let { Text("HRV  ${it.toInt()} ms avg") }
-                    s.avgSpo2?.let { Text("SpO₂  ${it.toInt()}% avg  ·  low ${s.minSpo2}%") }
-                    s.avgRespiratoryRate?.let { Text("Respiratory  ${"%.1f".format(it)} /min avg") }
+                    s.avgHrv?.let { Text("HRV  śr. ${it.toInt()} ms") }
+                    s.avgSpo2?.let { Text("SpO₂  śr. ${it.toInt()}%  ·  min ${s.minSpo2}%") }
+                    s.avgRespiratoryRate?.let { Text("Oddechy  śr. ${"%.1f".format(it)} /min") }
                 }
             }
         }
@@ -133,7 +133,7 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         if (states.isNotEmpty()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Skin temperature", style = MaterialTheme.typography.titleMedium)
+                    Text("Temperatura skóry", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Shown per day rather than as a trend line: these readings only arrive " +
                             "while the phone is connected to the ring, and drawing a line through " +
@@ -178,7 +178,7 @@ private fun SourcesCard(vm: MainViewModel) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Which ring recorded what", style = MaterialTheme.typography.titleMedium)
+            Text("Który pierścień co zapisał", style = MaterialTheme.typography.titleMedium)
 
             ringIds.forEach { id ->
                 val ring = vm.ringOf(id)
@@ -248,7 +248,7 @@ private fun NightsCard(vm: MainViewModel) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Sleep (estimated)", style = MaterialTheme.typography.titleMedium)
+            Text("Sen (estymata)", style = MaterialTheme.typography.titleMedium)
             if (nights.isEmpty()) {
                 Text(
                     "No nights detected in this window. Sleep is inferred from stillness and a " +
@@ -305,7 +305,7 @@ private fun NightsCard(vm: MainViewModel) {
 private fun DailyTemperature(states: List<DeviceStateEntity>) {
     val worn = states.filter { it.skinTempA in 20.0..42.0 }
     if (worn.isEmpty()) {
-        Text("No temperature readings in this window.", style = MaterialTheme.typography.bodySmall)
+        Text("Brak pomiarów temperatury w tym oknie.", style = MaterialTheme.typography.bodySmall)
         return
     }
     val format = remember { SimpleDateFormat("EEE d MMM", Locale.getDefault()) }
