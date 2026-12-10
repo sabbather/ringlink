@@ -33,6 +33,7 @@ interface RingDao {
             hrvRmssd = COALESCE(hrvRmssd, :hrvRmssd),
             respiratoryRate = COALESCE(respiratoryRate, :respiratoryRate),
             spo2 = COALESCE(spo2, :spo2),
+            motionCounts = COALESCE(motionCounts, :motionCounts),
             exportedAt = CASE
                 WHEN (heartRate IS NULL AND :heartRate IS NOT NULL)
                   OR (hrvRmssd IS NULL AND :hrvRmssd IS NOT NULL)
@@ -49,6 +50,7 @@ interface RingDao {
         hrvRmssd: Int?,
         respiratoryRate: Double?,
         spo2: Int?,
+        motionCounts: String?,
     )
 
     /** Insert what is new, and merge the rest into the rows already there. */
@@ -64,6 +66,7 @@ interface RingDao {
                     hrvRmssd = row.hrvRmssd,
                     respiratoryRate = row.respiratoryRate,
                     spo2 = row.spo2,
+                    motionCounts = row.motionCounts,
                 )
             }
         }
@@ -328,6 +331,13 @@ interface RingDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLiveHr(row: LiveHrEntity)
 
+    @Query("SELECT * FROM live_hr ORDER BY ringId, at")
+    suspend fun allLiveHr(): List<LiveHrEntity>
+
+    /** For restoring: never overwrites a reading already here, unlike the live insert. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertLiveHrIfAbsent(rows: List<LiveHrEntity>)
+
     @Query("SELECT * FROM live_hr WHERE ringId = :ringId ORDER BY at DESC LIMIT 1")
     suspend fun latestLiveHr(ringId: String): LiveHrEntity?
 
@@ -339,6 +349,9 @@ interface RingDao {
 
     @Query("DELETE FROM live_hr WHERE at < :before")
     suspend fun pruneLiveHr(before: Long)
+
+    @Query("SELECT COUNT(*) FROM live_hr")
+    suspend fun countLiveHr(): Long
 
     // --- pending coffee (W2b) ----------------------------------------------------------------
 

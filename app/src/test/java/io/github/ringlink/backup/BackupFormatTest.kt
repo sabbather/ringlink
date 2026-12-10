@@ -2,6 +2,7 @@ package io.github.ringlink.backup
 
 import io.github.ringlink.data.DeviceStateEntity
 import io.github.ringlink.data.EpochEntity
+import io.github.ringlink.data.LiveHrEntity
 import io.github.ringlink.data.SportEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -36,6 +37,25 @@ class BackupFormatTest {
     /** Whether a row reached Health Connect belongs to one phone, and is not carried across. */
     @Test fun `the export mark is not carried`() {
         assertNull(BackupFormat.decodeEpoch(BackupFormat.encode(epoch(70, 97, 14.0))).exportedAt)
+    }
+
+    /** The five 30-second counts: sleep staging needs their spread, not only the sum. */
+    @Test fun `an epoch keeps its motion counts`() {
+        val e = epoch(hr = 62, spo2 = 96, rr = 15.5).copy(motionCounts = "19,19,19,19,19")
+        assertEquals(e.copy(exportedAt = null), BackupFormat.decodeEpoch(BackupFormat.encode(e)))
+    }
+
+    @Test fun `a backup from before motion counts restores with none`() {
+        val old = """{"ring":"F8:79:99:21:F7:49","counter":1,"channel":3,"layout":"ACTIVITY",""" +
+            """"confidence":7,"motion":95}"""
+        val back = BackupFormat.decodeEpoch(old)
+        assertNull(back.motionCounts)
+        assertEquals(95, back.motionSum)
+    }
+
+    @Test fun `a live heart rate measurement survives the round trip`() {
+        val h = LiveHrEntity(ringId = "F8:79:99:21:F7:49", at = 1_793_000_000_000L, hr = 72)
+        assertEquals(h, BackupFormat.decodeLiveHr(BackupFormat.encode(h)))
     }
 
     @Test fun `a device reading survives the round trip, in or out of the case`() {

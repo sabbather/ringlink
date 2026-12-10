@@ -3,6 +3,7 @@ package io.github.ringlink.backup
 import io.github.ringlink.data.DeviceStateEntity
 import io.github.ringlink.data.WeatherHourEntity
 import io.github.ringlink.data.EpochEntity
+import io.github.ringlink.data.LiveHrEntity
 import io.github.ringlink.data.SportEntity
 import org.json.JSONObject
 
@@ -33,6 +34,11 @@ object BackupFormat {
      * judged with it, and a past day's weather cannot be fetched again.
      */
     const val WEATHER = "weather_hours.jsonl"
+    /**
+     * Optional like [WEATHER]: backups from before live heart rate was recorded have none.
+     * Kept because these measurements exist nowhere else — the ring does not store them.
+     */
+    const val LIVE_HR = "live_hr.jsonl"
 
     val TABLES = listOf(EPOCHS, DEVICE_STATE, SPORT)
 
@@ -53,6 +59,8 @@ object BackupFormat {
         .putOpt("rr", e.respiratoryRate)
         .putOpt("spo2", e.spo2)
         .put("motion", e.motionSum)
+        // Five 30-second motion counts: what sleep staging needs, and the sum alone cannot give.
+        .putOpt("motionCounts", e.motionCounts)
         .toString()
 
     fun decodeEpoch(line: String): EpochEntity = JSONObject(line).run {
@@ -67,6 +75,7 @@ object BackupFormat {
             respiratoryRate = doubleOrNull("rr"),
             spo2 = intOrNull("spo2"),
             motionSum = getInt("motion"),
+            motionCounts = stringOrNull("motionCounts"),
         )
     }
 
@@ -128,8 +137,19 @@ object BackupFormat {
         )
     }
 
+    fun encode(h: LiveHrEntity): String = JSONObject()
+        .put("ring", h.ringId)
+        .put("at", h.at)
+        .put("hr", h.hr)
+        .toString()
+
+    fun decodeLiveHr(line: String): LiveHrEntity = JSONObject(line).run {
+        LiveHrEntity(ringId = getString("ring"), at = getLong("at"), hr = getInt("hr"))
+    }
+
     private fun JSONObject.intOrNull(key: String): Int? = if (has(key) && !isNull(key)) getInt(key) else null
     private fun JSONObject.doubleOrNull(key: String): Double? = if (has(key) && !isNull(key)) getDouble(key) else null
+    private fun JSONObject.stringOrNull(key: String): String? = if (has(key) && !isNull(key)) getString(key) else null
 }
 
 /** What a backup says about itself. */

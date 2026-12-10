@@ -2,6 +2,7 @@ package io.github.ringlink.backup
 
 import io.github.ringlink.data.DeviceStateEntity
 import io.github.ringlink.data.EpochEntity
+import io.github.ringlink.data.LiveHrEntity
 import io.github.ringlink.data.SportEntity
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -19,6 +20,7 @@ private class FakeSource(
     val states: List<DeviceStateEntity>,
     val sport: List<SportEntity>,
     val settings: String,
+    val liveHr: List<LiveHrEntity> = emptyList(),
 ) : BackupSource {
     override suspend fun epochsAfter(afterRing: String, afterCounter: Long, limit: Int) =
         epochs.sortedWith(compareBy({ it.ringId }, { it.counter }))
@@ -29,6 +31,7 @@ private class FakeSource(
             .filter { it.ringId > afterRing || (it.ringId == afterRing && it.recordedAt > afterAt) }
             .take(limit)
     override suspend fun allSport() = sport
+    override suspend fun allLiveHr() = liveHr
     override fun settingsJson() = settings
     override suspend fun ringNames() = mapOf("A" to "RingConn Gen3-F749", "B" to "RingConn Gen2-CEF0")
 }
@@ -82,6 +85,45 @@ class BackupRoundTripTest {
             assertEquals(states.toSet(), b.lines(BackupFormat.DEVICE_STATE).map(BackupFormat::decodeDeviceState).toSet())
             assertEquals(sport, b.lines(BackupFormat.SPORT).map(BackupFormat::decodeSport).toList())
             assertEquals(epochs.size.toLong(), b.manifest.rows(BackupFormat.EPOCHS))
+        }
+    }
+
+    @Test fun `live heart rate measurements come back`() = runTest {
+        val live = listOf(LiveHrEntity("A", 1_793_000_000_000L, 72), LiveHrEntity("B", 1_793_000_000_000L, 68))
+        val file = File.createTempFile("backup", ".zip")
+        file.outputStream().use {
+            BackupWriter(FakeSource(epochs, states, sport, settings, live), "test").write(it, now = 1L)
+        }
+        BackupFile.fromFile(file).use { b ->
+            assertEquals(emptyList<String>(), b.problems())
+            assertEquals(live, b.lines(BackupFormat.LIVE_HR).map(BackupFormat::decodeLiveHr).toList())
+        }
+    }
+
+    /** Backups written before live heart rate was recorded have no such file, and stay valid. */
+    @Test fun `a backup from before live heart rate still passes its checks`() = runTest {
+        val good = writeBackup()
+        val old = File.createTempFile("old", ".zip")
+        ZipFile(good).use { src ->
+            ZipOutputStream(old.outputStream()).use { out ->
+                for (e in src.entries()) {
+                    if (e.name == BackupFormat.LIVE_HR) continue
+                    out.putNextEntry(ZipEntry(e.name))
+                    var bytes = src.getInputStream(e).readBytes()
+                    if (e.name == BackupFormat.MANIFEST) {
+                        val manifest = org.json.JSONObject(String(bytes))
+                        manifest.getJSONObject("files").remove(BackupFormat.LIVE_HR)
+                        bytes = manifest.toString(2).toByteArray()
+                    }
+                    out.write(bytes)
+                    out.closeEntry()
+                }
+            }
+        }
+        BackupFile.fromFile(old).use { b ->
+            assertEquals(emptyList<String>(), b.problems())
+            assertEquals(0L, b.manifest.rows(BackupFormat.LIVE_HR))
+            assertTrue(b.lines(BackupFormat.LIVE_HR).none())
         }
     }
 

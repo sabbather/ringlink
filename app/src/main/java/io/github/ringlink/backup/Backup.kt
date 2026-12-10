@@ -8,6 +8,7 @@ import io.github.ringlink.data.RingDao
 import io.github.ringlink.data.SportEntity
 import io.github.ringlink.data.EpochEntity
 import io.github.ringlink.data.DeviceStateEntity
+import io.github.ringlink.data.LiveHrEntity
 import io.github.ringlink.data.RingDatabase
 import io.github.ringlink.data.RingNames
 import io.github.ringlink.data.Settings
@@ -37,6 +38,7 @@ interface BackupSource {
     suspend fun deviceStatesAfter(afterRing: String, afterAt: Long, limit: Int): List<DeviceStateEntity>
     suspend fun allSport(): List<SportEntity>
     suspend fun allWeather(): List<WeatherHourEntity> = emptyList()
+    suspend fun allLiveHr(): List<LiveHrEntity> = emptyList()
     fun settingsJson(): String
     suspend fun ringNames(): Map<String, String>
 }
@@ -50,6 +52,7 @@ class AppBackupSource(private val context: Context) : BackupSource {
         dao.deviceStatesAfter(afterRing, afterAt, limit)
     override suspend fun allSport() = dao.allSport()
     override suspend fun allWeather() = dao.weatherBetween(Long.MIN_VALUE, Long.MAX_VALUE)
+    override suspend fun allLiveHr() = dao.allLiveHr()
     // Compact on purpose: every entry is checked line by line on restore, and an indented
     // settings file spread over many lines once made every backup fail that check.
     override fun settingsJson(): String = SettingsSnapshot.capture(context).toString()
@@ -101,6 +104,9 @@ class BackupWriter(private val source: BackupSource, private val appVersion: Str
         }
         files[BackupFormat.WEATHER] = entry(zip, BackupFormat.WEATHER) { emit ->
             source.allWeather().forEach { emit(BackupFormat.encode(it)) }
+        }
+        files[BackupFormat.LIVE_HR] = entry(zip, BackupFormat.LIVE_HR) { emit ->
+            source.allLiveHr().forEach { emit(BackupFormat.encode(it)) }
         }
         val settings = source.settingsJson()
         files[BackupFormat.SETTINGS] = entry(zip, BackupFormat.SETTINGS) { emit -> emit(settings) }
@@ -255,6 +261,7 @@ data class RestoreReport(
     val readingsAdded: Long,
     val sportAdded: Long,
     val settings: SettingsSnapshot.Applied,
+    val liveHrAdded: Long = 0,
 )
 
 /**
@@ -286,6 +293,7 @@ class Restorer(private val context: Context) {
         val epochsBefore = dao.countEpochs()
         val statesBefore = dao.countDeviceStates()
         val sportBefore = dao.countSport()
+        val liveHrBefore = dao.countLiveHr()
 
         backup.lines(BackupFormat.EPOCHS).map(BackupFormat::decodeEpoch).chunked(CHUNK).forEach { chunk ->
             db.withTransaction { dao.upsertEpochs(chunk) }
@@ -309,12 +317,17 @@ class Restorer(private val context: Context) {
         backup.lines(BackupFormat.SPORT).map(BackupFormat::decodeSport).chunked(CHUNK).forEach { chunk ->
             db.withTransaction { dao.insertSport(chunk) }
         }
+        // Only measurements not already here: this phone's own are the same readings.
+        backup.lines(BackupFormat.LIVE_HR).map(BackupFormat::decodeLiveHr).chunked(CHUNK).forEach { chunk ->
+            db.withTransaction { dao.insertLiveHrIfAbsent(chunk) }
+        }
 
         return RestoreReport(
             epochsAdded = dao.countEpochs() - epochsBefore,
             readingsAdded = dao.countDeviceStates() - statesBefore,
             sportAdded = dao.countSport() - sportBefore,
             settings = settings,
+            liveHrAdded = dao.countLiveHr() - liveHrBefore,
         ).also { L.i("restore: $it") }
     }
 
