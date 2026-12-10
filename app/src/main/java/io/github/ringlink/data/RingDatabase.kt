@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PendingCoffeeEntity::class,
         LiveHrEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = false,
 )
 abstract class RingDatabase : RoomDatabase() {
@@ -40,6 +40,7 @@ abstract class RingDatabase : RoomDatabase() {
                 MIGRATION_6_7,
                 MIGRATION_7_8,
                 MIGRATION_8_9,
+                MIGRATION_9_10,
             )
                 .build()
                 .also { instance = it }
@@ -94,6 +95,16 @@ abstract class RingDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_live_hr_ringId_at` ON `live_hr` (`ringId`, `at`)",
                 )
+            }
+        }
+
+        /**
+         * Identyfikator zalogowanej kawy w buforze — serwer nie dubluje wpisu przy powtórzonej
+         * wysyłce. Wiersze, które już czekają, zostają (pusty identyfikator: wysyłane jak dawniej).
+         */
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pending_coffee ADD COLUMN clientId TEXT NOT NULL DEFAULT ''")
             }
         }
 

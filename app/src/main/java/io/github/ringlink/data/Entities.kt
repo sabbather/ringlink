@@ -125,6 +125,12 @@ data class PendingCoffeeEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val ts: Long,
     val doseMg: Int,
+    /**
+     * Identyfikator nadany przy logowaniu. Serwer trzyma najwyżej jeden wpis na
+     * identyfikator, więc ponowiona wysyłka (utracona odpowiedź) nie dubluje kawy.
+     * Pusty w buforze z wersji przed jego wprowadzeniem.
+     */
+    val clientId: String = "",
 )
 
 /** An epoch's counter and whether the ring measured a pulse in it. */

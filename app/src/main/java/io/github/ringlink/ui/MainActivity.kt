@@ -53,6 +53,7 @@ import io.github.ringlink.backup.BackupRotation
 import io.github.ringlink.backup.PendingRestore
 import io.github.ringlink.protocol.LiveMeasurement
 import io.github.ringlink.protocol.LiveMode
+import io.github.ringlink.upload.CoffeeLog
 import java.text.DateFormat
 import java.util.Date
 
@@ -265,12 +266,27 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
             }
 
             SectionCard("Kawa") {
-                Button(onClick = { vm.logCoffee() }, Modifier.fillMaxWidth()) { Text("Kawa teraz") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CoffeeLog.DOSES_MG.forEach { dose ->
+                        val label = "$dose mg"
+                        if (dose == CoffeeLog.DEFAULT_DOSE_MG) {
+                            Button(onClick = { vm.logCoffee(dose) }, Modifier.weight(1f)) { Text(label) }
+                        } else {
+                            OutlinedButton(onClick = { vm.logCoffee(dose) }, Modifier.weight(1f)) { Text(label) }
+                        }
+                    }
+                }
                 Text(
-                    "Zapisuje czas wypicia kawy (domyślnie 80 mg) i wysyła na serwer do liczenia " +
-                        "okna kawowego. Log trafia do lokalnego bufora i nie ginie bez sieci.",
+                    "Zapisuje czas wypicia kawy i wysyła na serwer do liczenia okna kawowego. " +
+                        "40 mg to słaba kawa albo herbata, 80 mg zwykła kawa, 130 mg podwójne espresso. " +
+                        "Log trafia do lokalnego bufora i nie ginie bez sieci.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                OutlinedButton(
+                    onClick = { vm.undoCoffee() },
+                    enabled = ui.lastCoffeeAt > 0,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Cofnij ostatnią kawę") }
             }
 
             SectionCard("Dane") {

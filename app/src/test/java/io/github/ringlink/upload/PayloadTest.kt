@@ -64,4 +64,20 @@ class PayloadTest {
         assertTrue(d.getBoolean("case_plugged"))
         assertEquals(-50, d.getInt("rssi"))
     }
+
+    @Test
+    fun coffeeCarriesItsIdSoARetryIsNotANewCoffee() {
+        val json = org.json.JSONObject(coffeeBody(ts = 1_700_000_000_000L, doseMg = 80, clientId = "kawa-1"))
+        assertEquals(1_700_000_000_000L, json.getLong("ts"))
+        assertEquals(80, json.getInt("dose_mg"))
+        assertEquals("kawa-1", json.getString("client_id"))
+    }
+
+    @Test
+    fun coffeeWithoutAnIdKeepsTheOldShape() {
+        val json = org.json.JSONObject(coffeeBody(ts = 1L, doseMg = null, clientId = ""))
+        assertEquals(1L, json.getLong("ts"))
+        assertFalse(json.has("dose_mg"))
+        assertFalse(json.has("client_id"))
+    }
 }

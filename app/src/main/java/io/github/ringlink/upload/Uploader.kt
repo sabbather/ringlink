@@ -7,11 +7,14 @@ import io.github.ringlink.data.RingDao
 import io.github.ringlink.data.LiveHrEntity
 import io.github.ringlink.data.SportEntity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 /**
  * Buduje payload JSON dla `POST /ingest`.
@@ -170,8 +173,8 @@ class Uploader(private val endpoint: String, private val token: String) {
     }
 
     /** Wysyła pojedynczy log kawy. Rzuca przy błędzie — bufor w forku ponowi. */
-    suspend fun coffee(ts: Long, doseMg: Int?) = withContext(Dispatchers.IO) {
-        val body = JSONObject().put("ts", ts).apply { doseMg?.let { put("dose_mg", it) } }.toString()
+    suspend fun coffee(ts: Long, doseMg: Int?, clientId: String? = null) = withContext(Dispatchers.IO) {
+        val body = coffeeBody(ts, doseMg, clientId)
         val conn = (URL(endpoint.trimEnd('/') + "/coffee").openConnection() as HttpURLConnection)
         try {
             conn.requestMethod = "POST"
@@ -187,16 +190,46 @@ class Uploader(private val endpoint: String, private val token: String) {
             conn.disconnect()
         }
     }
+
+    /** Cofa na serwerze kawę o danym identyfikatorze. Rzuca przy błędzie sieci. */
+    suspend fun undoCoffee(clientId: String) = withContext(Dispatchers.IO) {
+        val url = endpoint.trimEnd('/') + "/coffee?client_id=" +
+            URLEncoder.encode(clientId, "UTF-8")
+        val conn = (URL(url).openConnection() as HttpURLConnection)
+        try {
+            conn.requestMethod = "DELETE"
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 15_000
+            val code = conn.responseCode
+            // Odpowiedź trzeba przeczytać do końca, żeby połączenie dało się ponownie użyć.
+            (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()
+                ?.use { it.readText() }
+            if (code != 200) error("undo coffee HTTP $code")
+        } finally {
+            conn.disconnect()
+        }
+    }
 }
 
+/** Ciało `POST /coffee` — bez Androida, żeby dało się sprawdzić na JVM. */
+internal fun coffeeBody(ts: Long, doseMg: Int?, clientId: String?): String = JSONObject().apply {
+    put("ts", ts)
+    doseMg?.let { put("dose_mg", it) }
+    clientId?.takeIf { it.isNotBlank() }?.let { put("client_id", it) }
+}.toString()
+
+/** Wysyłka i cofanie kawy idą pojedynczo: cofnięta kawa nie może „wskrzesić się" z wysyłki w toku. */
+internal val coffeeLock = Mutex()
+
 /** Wysyła zalogowane kawy z bufora i usuwa te, które poszły. Zatrzymuje się na pierwszym błędzie. */
-suspend fun flushPendingCoffee(dao: RingDao, uploader: Uploader) {
+suspend fun flushPendingCoffee(dao: RingDao, uploader: Uploader) = coffeeLock.withLock {
     val pending = dao.pendingCoffee()
-    if (pending.isEmpty()) return
+    if (pending.isEmpty()) return@withLock
     val sent = ArrayList<Long>()
     for (c in pending) {
         try {
-            uploader.coffee(c.ts, c.doseMg)
+            uploader.coffee(c.ts, c.doseMg, c.clientId)
             sent += c.id
         } catch (t: Throwable) {
             L.e("coffee send failed", t)

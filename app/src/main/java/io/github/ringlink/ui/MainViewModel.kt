@@ -36,6 +36,7 @@ import io.github.ringlink.data.Summary
 import io.github.ringlink.health.HealthExporter
 import io.github.ringlink.health.SleepDetector
 import io.github.ringlink.health.SleepInput
+import io.github.ringlink.upload.CoffeeLog
 import io.github.ringlink.upload.Uploader
 import io.github.ringlink.upload.UploadWorker
 import io.github.ringlink.upload.flushPendingCoffee
@@ -112,6 +113,8 @@ data class UiState(
     val autoHrEnabled: Boolean = true,
     val autoHrSeconds: Int = 150,
     val ringAlias: String = "",
+    /** Kiedy zalogowano ostatnią kawę (unix ms); 0 = nie ma czego cofnąć. */
+    val lastCoffeeAt: Long = 0,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -392,6 +395,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         autoHrEnabled = settings.autoHrEnabled,
         autoHrSeconds = settings.autoHrSeconds,
         ringAlias = settings.primaryAddress?.let { settings.aliasFor(it) } ?: "",
+        lastCoffeeAt = settings.lastCoffeeAt,
     )
 
     /**
@@ -650,9 +654,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Log kawy (fast path, W2b): zapis do bufora + próba natychmiastowej wysyłki. */
-    fun logCoffee() {
-        io.github.ringlink.upload.CoffeeLog.log(getApplication(), COFFEE_DOSE_MG)
-        _ui.update { it.copy(serverStatus = "Kawa zapisana") }
+    fun logCoffee(doseMg: Int = COFFEE_DOSE_MG) {
+        CoffeeLog.log(getApplication(), doseMg)
+        _ui.update {
+            it.copy(serverStatus = "Kawa zapisana ($doseMg mg)", lastCoffeeAt = System.currentTimeMillis())
+        }
+    }
+
+    /** Cofa ostatnio zalogowaną kawę — z bufora na telefonie i z serwera. */
+    fun undoCoffee() {
+        viewModelScope.launch {
+            val result = CoffeeLog.undo(getApplication())
+            refresh()
+            val message = when (result) {
+                CoffeeLog.UndoResult.UNDONE -> "Ostatnia kawa cofnięta"
+                CoffeeLog.UndoResult.NOTHING_TO_UNDO -> "Nie ma kawy do cofnięcia"
+                CoffeeLog.UndoResult.SERVER_UNREACHABLE ->
+                    "Brak połączenia z serwerem — kawa nie została cofnięta"
+            }
+            _ui.update { it.copy(serverStatus = message) }
+        }
     }
 
     fun connect() = RingService.start(getApplication())

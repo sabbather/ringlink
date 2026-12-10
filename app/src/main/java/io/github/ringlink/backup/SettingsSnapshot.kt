@@ -35,6 +35,9 @@ object SettingsSnapshot {
             // What the last weather report said belongs to this phone's weather app.
             Settings.KEY_WEATHER_LOCATION,
             Settings.KEY_WEATHER_AT,
+            // „Cofnij ostatnią kawę" dotyczy tego telefonu, nie tego, z którego wykonano kopię.
+            Settings.KEY_LAST_COFFEE_ID,
+            Settings.KEY_LAST_COFFEE_AT,
         ),
         // The watch belongs to one episode — a tick bite, say. Restored on another phone it would
         // come back switched on with no alarm scheduled, which is worse than off. Its interval

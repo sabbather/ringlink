@@ -261,6 +261,20 @@ class Settings(context: Context) {
     fun setAlias(address: String, alias: String) =
         prefs.edit { if (alias.isBlank()) remove(KEY_ALIAS + address.uppercase()) else putString(KEY_ALIAS + address.uppercase(), alias.trim()) }
 
+    // --- kawa: ostatni log, do przycisku „cofnij" ------------------------------------------
+
+    /** Identyfikator ostatnio zalogowanej kawy; null = nie ma czego cofać. */
+    var lastCoffeeClientId: String?
+        get() = prefs.getString(KEY_LAST_COFFEE_ID, null)
+        set(v) = prefs.edit {
+            if (v == null) remove(KEY_LAST_COFFEE_ID) else putString(KEY_LAST_COFFEE_ID, v)
+        }
+
+    /** Kiedy zalogowano ostatnią kawę (unix ms); 0 = nigdy. */
+    var lastCoffeeAt: Long
+        get() = prefs.getLong(KEY_LAST_COFFEE_AT, 0)
+        set(v) = prefs.edit { putLong(KEY_LAST_COFFEE_AT, v) }
+
     companion object {
         const val FILE = "ringlink"
         const val KEY_RINGS = "rings"
@@ -301,5 +315,7 @@ class Settings(context: Context) {
         const val KEY_AUTO_HR_SEC = "auto_hr_seconds"
         const val KEY_SLEEP_TARGET = "sleep_target_minutes"
         const val KEY_ALIAS = "ring_alias_"
+        const val KEY_LAST_COFFEE_ID = "last_coffee_client_id"
+        const val KEY_LAST_COFFEE_AT = "last_coffee_at"
     }
 }

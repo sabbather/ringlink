@@ -350,6 +350,14 @@ interface RingDao {
 
     @Query("DELETE FROM pending_coffee WHERE id IN (:ids)")
     suspend fun deleteCoffee(ids: List<Long>)
+
+    /** Kawa o danym identyfikatorze, jeśli jeszcze czeka w buforze. */
+    @Query("SELECT * FROM pending_coffee WHERE clientId = :clientId LIMIT 1")
+    suspend fun pendingCoffeeByClient(clientId: String): PendingCoffeeEntity?
+
+    /** Usuwa z bufora kawę o danym identyfikatorze; zwraca liczbę usuniętych wierszy. */
+    @Query("DELETE FROM pending_coffee WHERE clientId = :clientId")
+    suspend fun deleteCoffeeByClient(clientId: String): Int
 }
 
 /** Aggregate over a window, computed in SQL so the UI never walks the whole table. */
