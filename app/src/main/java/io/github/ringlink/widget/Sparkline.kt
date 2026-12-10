@@ -36,6 +36,7 @@ object Sparkline {
         color: Int,
         unit: String,
         decimals: Int = 0,
+        title: String? = null,
     ): Bitmap {
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -48,13 +49,24 @@ object Sparkline {
         var min = values.minOf { it.v }
         var max = values.maxOf { it.v }
         if (max - min < 1f) { max += 0.5f; min -= 0.5f }
+        // Nie schodzimy poniżej zera, gdy dane są nieujemne (stres 0–100, SpO₂).
         val pad = (max - min) * 0.08f
-        min -= pad
+        min = if (min >= 0f) (min - pad).coerceAtLeast(0f) else min - pad
         max += pad
         val span = max - min
 
+        // Tytuł w bitmapie zamiast osobnego TextView — oszczędza ~20 dp na każdym wykresie.
+        val top = if (title == null) TOP else TOP + 46f
+        if (title != null) {
+            canvas.drawText(title, LEFT, 44f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = 0xFF1C1B1F.toInt()
+                textSize = 34f
+                isFakeBoldText = true
+            })
+        }
+
         fun x(t: Long) = LEFT + (W - LEFT - RIGHT) * ((t - t0).toFloat() / (t1 - t0).toFloat())
-        fun y(v: Float) = TOP + (H - TOP - BOTTOM) * (1f - (v - min) / span)
+        fun y(v: Float) = top + (H - top - BOTTOM) * (1f - (v - min) / span)
 
         val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = 0xFF9E9E9E.toInt()
@@ -177,6 +189,73 @@ object Sparkline {
             }
         }
         canvas.drawLine(LEFT, H - BOTTOM + 6f, W - RIGHT, H - BOTTOM + 6f, grid)
+        return bmp
+    }
+
+    /**
+     * Kafelki snu: jeden na noc (data + godziny), kolor wg celu. Zajmuje mniej miejsca niż
+     * wykres, a niesie to, co ważne: ile spałem, ile średnio i ile brakuje do celu.
+     */
+    fun renderSleepTiles(
+        labels: List<String>,
+        hours: List<Float>,
+        targetHours: Float,
+        title: String? = null,
+        goodColor: Int,
+        warnColor: Int,
+        badColor: Int,
+        textColor: Int,
+        dimColor: Int,
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(W, 240, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.TRANSPARENT)
+        if (hours.isEmpty()) return bmp
+
+        val n = hours.size
+        val gap = 10f
+        if (title != null) {
+            canvas.drawText(title, 18f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = textColor
+                textSize = 34f
+                isFakeBoldText = true
+            })
+        }
+        val pad = 18f
+        val usable = W - 2 * pad
+        val tileW = minOf((usable - gap * (n - 1)) / n, usable / 4f)
+        val tileH = 150f
+        val top = if (title == null) 20f else 58f
+
+        val dayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 26f
+            textAlign = Paint.Align.CENTER
+            color = dimColor
+        }
+        val hourPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 52f
+            textAlign = Paint.Align.CENTER
+            this.color = textColor
+            isFakeBoldText = true
+        }
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
+        hours.forEachIndexed { i, h ->
+            val x = pad + i * (tileW + gap)
+            bg.color = when {
+                h >= targetHours - 0.5f -> goodColor
+                h >= targetHours - 1.5f -> warnColor
+                else -> badColor
+            }
+            bg.alpha = 45
+            canvas.drawRoundRect(x, top, x + tileW, top + tileH, 18f, 18f, bg)
+
+            canvas.drawText(labels.getOrNull(i) ?: "", x + tileW / 2, top + 38f, dayPaint)
+            canvas.drawText(
+                String.format(Locale.US, "%.1f", h).replace('.', ','),
+                x + tileW / 2, top + 112f, hourPaint,
+            )
+        }
         return bmp
     }
 }

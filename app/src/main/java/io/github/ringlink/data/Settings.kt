@@ -232,6 +232,11 @@ class Settings(context: Context) {
     fun setLastUploadedSportCounter(ringId: String, counter: Long) =
         prefs.edit { putLong(KEY_LAST_UPLOADED_SPORT + ringId, counter) }
 
+    /** Cel snu w minutach (domyślnie 8 h) — do średniej i deficytu na widżecie. */
+    var sleepTargetMinutes: Int
+        get() = prefs.getInt(KEY_SLEEP_TARGET, 480)
+        set(v) = prefs.edit { putInt(KEY_SLEEP_TARGET, v.coerceIn(300, 720)) }
+
     // --- auto-pomiar HR w tle (D-15) ------------------------------------------------------
 
     /** Czy service ma sam mierzyć tętno co [autoHrMinutes], gdy pierścień jest na palcu. */
@@ -298,6 +303,7 @@ class Settings(context: Context) {
         const val KEY_AUTO_HR = "auto_hr_enabled"
         const val KEY_AUTO_HR_MIN = "auto_hr_minutes"
         const val KEY_AUTO_HR_SEC = "auto_hr_seconds"
+        const val KEY_SLEEP_TARGET = "sleep_target_minutes"
         const val KEY_ALIAS = "ring_alias_"
     }
 }

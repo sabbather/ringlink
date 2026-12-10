@@ -339,71 +339,65 @@ class RingStatusWidget : AppWidgetProvider() {
             v.setViewVisibility(R.id.widget_charts, if (charts == null) View.GONE else View.VISIBLE)
             if (charts == null) return
 
-            // Sen: słupki z 7 nocy.
+            // Sen: kafelki nocy + średnia i deficyt wobec celu (domyślnie 8 h).
             val sleepVisible = charts.sleepHours.isNotEmpty()
-            v.setViewVisibility(R.id.chart_sleep_caption, if (sleepVisible) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.chart_sleep, if (sleepVisible) View.VISIBLE else View.GONE)
             if (sleepVisible) {
+                val target = Settings(context).sleepTargetMinutes / 60.0
                 val avg = charts.sleepHours.average()
-                v.setTextViewText(
-                    R.id.chart_sleep_caption,
-                    "Sen 7 dni · śr. " + String.format(Locale.US, "%.1f", avg) + " h",
-                )
+                val deficit = (target - avg).coerceAtLeast(0.0)
+                val title = "Sen: śr. " + one(avg) + " h · " +
+                    (if (deficit > 0.05) "deficyt " + one(deficit) + " h"
+                    else "cel osiągnięty") + " (cel ${target.toInt()} h)"
                 v.setImageViewBitmap(
                     R.id.chart_sleep,
-                    Sparkline.renderBars(
-                        charts.sleepLabels, charts.sleepHours, context.getColor(R.color.chart_sleep), "h",
+                    Sparkline.renderSleepTiles(
+                        charts.sleepLabels, charts.sleepHours, target.toFloat(), title,
+                        context.getColor(R.color.widget_charging),
+                        context.getColor(R.color.chart_hrv),
+                        context.getColor(R.color.widget_low),
+                        context.getColor(R.color.widget_text),
+                        context.getColor(R.color.widget_dim),
                     ),
                 )
             }
 
-            setChart(v, context, charts.hr, R.id.chart_hr_caption, R.id.chart_hr,
-                R.color.chart_hr, "HR", "")
-            setChart(v, context, charts.spo2, R.id.chart_spo2_caption, R.id.chart_spo2,
-                R.color.chart_spo2, "SpO₂", "%")
-            setChart(v, context, charts.hrv, R.id.chart_hrv_caption, R.id.chart_hrv,
-                R.color.chart_hrv, "HRV", " ms")
-            setChart(v, context, charts.stress, R.id.chart_stress_caption, R.id.chart_stress,
-                R.color.chart_stress, "Stres", "")
-            // Kroki: suma w podpisie, bez średniej (większość odczytów to zera).
-            val stepsVisible = charts.steps.size >= 2
-            v.setViewVisibility(R.id.chart_steps_caption, if (stepsVisible) View.VISIBLE else View.GONE)
-            v.setViewVisibility(R.id.chart_steps, if (stepsVisible) View.VISIBLE else View.GONE)
-            if (stepsVisible) {
-                v.setTextViewText(
-                    R.id.chart_steps_caption,
-                    "Kroki ${charts.stepsTotal} · ${CHART_HOURS} h",
-                )
-                v.setImageViewBitmap(
-                    R.id.chart_steps,
-                    Sparkline.render(charts.steps, context.getColor(R.color.chart_steps), "", 0),
-                )
-            }
+            setChart(v, context, charts.hr, R.id.chart_hr, R.color.chart_hr, "HR", "", "HR", 0)
+            setChart(v, context, charts.spo2, R.id.chart_spo2, R.color.chart_spo2, "SpO₂", "%", "SpO₂", 0)
+            setChart(v, context, charts.hrv, R.id.chart_hrv, R.color.chart_hrv, "HRV", " ms", "HRV", 0)
+            setChart(v, context, charts.stress, R.id.chart_stress, R.color.chart_stress, "Stres", "", "Stres", 0)
+            setChart(v, context, charts.steps, R.id.chart_steps, R.color.chart_steps, "Kroki ${charts.stepsTotal}", "", "Kroki", 0)
         }
 
-        /** Jeden blok: podpis z zakresem i średnią + bitmapa z osiami; blok bez danych ginie. */
+        private fun one(v: Double): String =
+            String.format(Locale.US, "%.1f", v).replace('.', ',')
+
+        /** Jeden blok: tytuł z zakresem i średnią rysowany w bitmapie; brak danych = ukryty. */
         private fun setChart(
             v: RemoteViews,
             context: Context,
             points: List<Pair<Long, Float>>,
-            captionId: Int,
             imageId: Int,
             colorRes: Int,
             label: String,
             unit: String,
+            titlePrefix: String,
+            decimals: Int,
         ) {
             val visible = points.size >= 2
-            v.setViewVisibility(captionId, if (visible) View.VISIBLE else View.GONE)
             v.setViewVisibility(imageId, if (visible) View.VISIBLE else View.GONE)
             if (!visible) return
             val vals = points.map { it.second }
-            val avg = vals.average()
-            val caption = "%s %d–%d%s · śr. %d%s (%d h)".format(
-                label, vals.min().toInt(), vals.max().toInt(), unit,
-                avg.toInt(), unit, CHART_HOURS,
+            val title = if (unit.isEmpty() && label.startsWith("Kroki")) {
+                "$label · ${CHART_HOURS} h"
+            } else {
+                "$titlePrefix ${vals.min().toInt()}–${vals.max().toInt()}$unit · śr. " +
+                    "${vals.average().toInt()}$unit (${CHART_HOURS} h)"
+            }
+            v.setImageViewBitmap(
+                imageId,
+                Sparkline.render(points, context.getColor(colorRes), unit, decimals, title),
             )
-            v.setTextViewText(captionId, caption)
-            v.setImageViewBitmap(imageId, Sparkline.render(points, context.getColor(colorRes), unit, 0))
         }
 
         private fun compactViews(context: Context, tiles: List<RingTile>, low: Int, now: Long, running: Boolean): RemoteViews {
