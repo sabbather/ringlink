@@ -99,6 +99,9 @@ JAVA_HOME=/path/to/jdk-21 ./gradlew :app:assembleDebug
 
 Then, in the app: pick your ring, grant the permissions it asks for, and press **Sync now**.
 
+Deploying from a second workstation — signing key, phone over USB or wireless, and what to check
+after the install — is written down in [docs/DEPLOY.md](docs/DEPLOY.md) (Polish).
+
 ## How it works
 
 ```
