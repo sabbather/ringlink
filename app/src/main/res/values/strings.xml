@@ -122,8 +122,9 @@
     <string name="live_hr_note">2.5 min is the factory interval: that is how often the ring itself samples heart rate into epochs. A shorter interval means fresher data but more battery use. A ring on its charger is not measured, and a measurement takes about 30 s. During quiet hours (22:00–7:00) it does not measure — at night the ring measures heart rate into its sleep epochs itself.</string>
     <string name="live_mode_title">Live mode</string>
     <string name="battery_opt_out">Turn off battery optimisation</string>
-    <string name="battery_note">Huawei and similar ROMs put background services to sleep — then the heart rate on the widget stops updating and a night may not sync. Turning off battery optimisation for RingLink prevents that.</string>
+    <string name="battery_note">Huawei and similar ROMs put background services to sleep — then the heart rate on the widget stops updating, the history sync does not run, and the chart gets gaps. Turn off battery optimisation for RingLink and, in App launch, set it to manage manually.</string>
     <string name="battery_already_off">Battery optimisation is already off</string>
+    <string name="battery_note_huawei">Battery optimisation is already off. On Huawei/EMUI also open Phone Manager → App launch, find RingLink and choose Manage manually — otherwise the system can still freeze the service and leave gaps in the chart.</string>
     <string name="live_mode_note">Live mode samples the pulse about every 2 s — that is the ring’s own limit, and it cannot be pushed faster. It runs in 30 s sessions with short pauses, because a measurement owns the link: steps and notification buzzes pause while it runs. Continuous measuring drains the ring’s battery quickly, so use it for a workout or a check, not all day.</string>
 
     <!-- Status: Health Connect -->

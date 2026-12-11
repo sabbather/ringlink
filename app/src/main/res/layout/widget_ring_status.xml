@@ -62,6 +62,16 @@
                 android:maxLines="2"
                 android:textColor="@color/widget_dim"
                 android:textSize="13sp" />
+
+            <ImageView
+                android:id="@+id/widget_sync"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@string/widget_sync"
+                android:padding="5dp"
+                android:src="@drawable/ic_tile_sync"
+                android:tint="@color/widget_dim" />
         </LinearLayout>
 
         <TextView

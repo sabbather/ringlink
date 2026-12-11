@@ -40,6 +40,7 @@
     <string name="service_result">%1$s: %2$s%3$s</string>
     <string name="service_no_reading">No reading — check the ring is on your finger</string>
     <string name="service_no_ring">No ring connected</string>
+    <string name="sync_failed">Could not read history — will retry</string>
     <plurals name="service_blinking">
         <item quantity="one">Blinking %d ring…</item>
         <item quantity="other">Blinking %d rings…</item>
@@ -79,4 +80,6 @@
     <string name="charged_text">Ready to swap onto your finger.</string>
     <string name="case_low_title">%1$s’s charging case is at %2$s%%</string>
     <string name="case_low_text">Plug the case in — when it runs flat it cannot charge the ring.</string>
+    <!-- Widget: tapping the refresh icon asks the service for a history sync. -->
+    <string name="widget_sync">Sync now</string>
 </resources>

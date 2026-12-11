@@ -37,4 +37,19 @@ class ReconnectSyncTest {
         // Pierwszy kontakt bez zmierzonej nieobecności nie budzi pierścienia w nocy.
         assertFalse(reconnectSyncWanted(awayMs = null, sinceSyncMs = 5 * 60 * 60_000L, quiet = true))
     }
+
+    @Test fun `history older than half an hour is pulled on any reconnect`() {
+        val now = 100 * 60 * 60_000L
+        val lastSync = now - 3 * 60 * 60_000L
+        // Nawet po krótkiej przerwie: ostatnia epoka ma już 31 min.
+        assertTrue(staleHistoryWanted(now, lastSync, newestEpochAt = now - 31 * 60_000L))
+        assertTrue(staleHistoryWanted(now, lastSync, newestEpochAt = null))
+        // Świeża epoka nie wymaga dodatkowego syncu.
+        assertFalse(staleHistoryWanted(now, lastSync, newestEpochAt = now - 10 * 60_000L))
+        assertFalse(staleHistoryWanted(now, lastSync, newestEpochAt = now - 30 * 60_000L))
+        // Dwa synci nie idą jeden za drugim.
+        assertFalse(staleHistoryWanted(now, now - 60_000L, newestEpochAt = now - 2 * 60 * 60_000L))
+        // Nocą decyduje tylko dłuższa nieobecność (reconnectSyncWanted).
+        assertFalse(staleHistoryWanted(now, lastSync, newestEpochAt = now - 2 * 60 * 60_000L, quiet = true))
+    }
 }

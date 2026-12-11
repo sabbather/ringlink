@@ -86,6 +86,23 @@ class ChartAxisTest {
     }
 
     @Test
+    fun `missing spans cover leading, inner and trailing holes`() {
+        val t = at(20, 0)
+        val minute = 60_000L
+        val times = listOf(t + 60 * minute, t + 90 * minute, t + 180 * minute)
+        val spans = ChartAxis.missingSpans(t, t + 240 * minute, times, 30 * minute)
+        assertEquals(listOf(t to t + 60 * minute, t + 90 * minute to t + 180 * minute, t + 180 * minute to t + 240 * minute), spans.map { it[0] to it[1] })
+        // Dokładnie 30 min to jeszcze dane, nie luka.
+        assertEquals(
+            emptyList<LongArray>(),
+            ChartAxis.missingSpans(t, t + 30 * minute, listOf(t, t + 30 * minute), 30 * minute),
+        )
+        // Bez punktów całe okno jest „brakiem danych”.
+        assertEquals(listOf(t to t + 240 * minute), ChartAxis.missingSpans(t, t + 240 * minute, emptyList(), 30 * minute).map { it[0] to it[1] })
+        assertTrue(ChartAxis.missingSpans(t, t, times, 30 * minute).isEmpty())
+    }
+
+    @Test
     fun `only short gaps get a dashed bridge`() {
         val dense = 30 * 60_000L
         val bridge = 3 * 3_600_000L

@@ -128,8 +128,9 @@
     <string name="live_hr_note">2,5 min to fabryczny interwał: tyle pierścień sam mierzy tętno do epok. Krótszy interwał to świeższe dane, ale większe zużycie baterii. Pierścień na ładowarce nie jest mierzony, a pomiar trwa około 30 s. W godzinach ciszy (22:00–7:00) pomiar nie działa — nocą pierścień sam mierzy tętno do epok snu.</string>
     <string name="live_mode_title">Tryb live</string>
     <string name="battery_opt_out">Wyłącz optymalizację baterii</string>
-    <string name="battery_note">Huawei i podobne ROM-y usypiają usługi w tle — wtedy tętno na widżecie przestaje się odświeżać, a noc może się nie zsynchronizować. Wyłączenie optymalizacji baterii dla RingLink temu zapobiega.</string>
+    <string name="battery_note">Huawei i podobne ROM-y usypiają usługi w tle — wtedy tętno na widżecie przestaje się odświeżać, sync historii nie działa, a wykres ma dziury. Wyłącz optymalizację baterii dla RingLink, a w „Uruchamianie aplikacji” ustaw zarządzanie ręczne.</string>
     <string name="battery_already_off">Optymalizacja baterii już wyłączona</string>
+    <string name="battery_note_huawei">Optymalizacja baterii jest już wyłączona. Na Huawei/EMUI otwórz jeszcze Menedżer telefonu → Uruchamianie aplikacji, znajdź RingLink i wybierz „Zarządzaj ręcznie” — inaczej system nadal może zamrozić usługę i zostawić dziury na wykresie.</string>
     <string name="live_mode_note">Tryb live mierzy puls co około 2 s — to granica samego pierścienia i nie da się jej przekroczyć. Działa sesjami po 30 s z krótkimi przerwami, ponieważ pomiar zajmuje łącze: kroki i wibracje przy powiadomieniach stoją, gdy trwa. Ciągłe mierzenie szybko rozładowuje pierścień, więc używaj go do treningu albo sprawdzenia, a nie na cały dzień.</string>
 
     <!-- Status: Health Connect -->

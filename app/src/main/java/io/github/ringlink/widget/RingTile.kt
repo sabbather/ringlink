@@ -118,6 +118,13 @@ object RingTileText {
         }
     }
 
+    /**
+     * The newest of the readings the widget has: live, stored live, and the ring's epochs.
+     * A stale live value must not hide a newer epoch after a sync.
+     */
+    fun newestHr(candidates: List<Pair<Int, Long>?>): Pair<Int, Long>? =
+        candidates.filterNotNull().maxByOrNull { it.second }
+
     /** Latest heart rate, with how fresh it is; null when there is none. */
     fun hr(t: RingTile, now: Long, words: RingTileWords): String? {
         val value = t.hr ?: return null

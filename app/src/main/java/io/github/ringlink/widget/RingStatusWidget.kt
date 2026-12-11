@@ -221,6 +221,15 @@ class RingStatusWidget : AppWidgetProvider() {
                 // Pomiar live z bazy: po restarcie usługi stan w pamięci jest pusty,
                 // a ostatni pomiar wciąż jest w Room — bez tego widżet pokazywał „6 godz. temu".
                 val storedLive = dao.latestLiveHr(ring.address)
+                val latestHr = RingTileText.newestHr(
+                    listOf(
+                        freshLive?.let { it.value to it.at },
+                        storedLive?.let { it.hr to it.at },
+                        epochHr?.let { e ->
+                            e.heartRate?.let { hr -> hr to (e.counter + settings.epochAnchor) * 1000L }
+                        },
+                    ),
+                )
                 RingTile(
                     name = settings.aliasFor(ring.address) ?: ring.shortName,
                     battery = latest?.batteryPercent ?: state?.battery,
@@ -233,9 +242,9 @@ class RingStatusWidget : AppWidgetProvider() {
                     casePercent = case?.caseBattery,
                     casePlugged = case?.caseCharging == true,
                     caseSeenAt = case?.recordedAt,
-                    hr = freshLive?.value ?: storedLive?.hr ?: epochHr?.heartRate,
-                    hrAt = freshLive?.at ?: storedLive?.at
-                    ?: epochHr?.let { (it.counter + settings.epochAnchor) * 1000L },
+                    // Najnowszy z trzech źródeł, nie „live, choćby był starszy od epoki".
+                    hr = latestHr?.first,
+                    hrAt = latestHr?.second,
                 )
             }
         }
@@ -293,6 +302,8 @@ class RingStatusWidget : AppWidgetProvider() {
                 v.setTextViewText(row.case, case ?: "")
             }
             v.setOnClickPendingIntent(android.R.id.background, openApp(context))
+            v.setOnClickPendingIntent(R.id.widget_sync, syncNow(context))
+            v.setContentDescription(R.id.widget_sync, context.getString(R.string.widget_sync))
             applyCharts(context, v, charts, tiles.size)
             return v
         }
@@ -582,6 +593,13 @@ class RingStatusWidget : AppWidgetProvider() {
         private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
             context, 0,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        /** The refresh icon asks the running service to drain the ring's history now. */
+        private fun syncNow(context: Context): PendingIntent = PendingIntent.getService(
+            context, 1,
+            Intent(context, RingService::class.java).setAction(RingService.ACTION_SYNC),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 

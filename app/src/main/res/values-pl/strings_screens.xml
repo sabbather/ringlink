@@ -153,4 +153,6 @@
     <string name="chart_range_avg">%1$s–%2$s %3$s&#160;&#160;·&#160;&#160;śr. %4$s</string>
     <string name="chart_goal">cel</string>
     <string name="chart_avg">śr.</string>
+    <!-- Zakładka Status: utrzymanie usługi w tle -->
+    <string name="battery_title">Praca w tle</string>
 </resources>

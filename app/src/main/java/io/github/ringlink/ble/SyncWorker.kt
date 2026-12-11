@@ -59,7 +59,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         private const val NAME = "ringlink-periodic-sync"
 
         fun schedule(context: Context) {
-            val request = PeriodicWorkRequestBuilder<SyncWorker>(6, TimeUnit.HOURS)
+            // Godzina to kompromis: wykres widżetu nie ma widocznych dziur, a pierścień nie
+            // zajmuje łącza co kilka minut. WorkManager nie gwarantuje co do minuty, ale
+            // powrót łącza i otwarcie apki dociągają historię wcześniej.
+            val request = PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS)
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiresBatteryNotLow(true)

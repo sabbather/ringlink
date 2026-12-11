@@ -40,6 +40,7 @@
     <string name="service_result">%1$s: %2$s%3$s</string>
     <string name="service_no_reading">Brak odczytu — sprawdź, czy pierścień jest na palcu</string>
     <string name="service_no_ring">Brak połączenia z pierścieniem</string>
+    <string name="sync_failed">Nie udało się odczytać historii — spróbuję ponownie</string>
     <plurals name="service_blinking">
         <item quantity="one">Miganie %d pierścieniem…</item>
         <item quantity="few">Miganie %d pierścieniami…</item>
@@ -83,4 +84,6 @@
     <string name="charged_text">Gotowy, żeby założyć go na palec.</string>
     <string name="case_low_title">Etui pierścienia %1$s ma %2$s%%</string>
     <string name="case_low_text">Podłącz etui do prądu — rozładowane nie naładuje pierścienia.</string>
+    <!-- Widżet: tap na ikonę odświeżania prosi usługę o sync historii. -->
+    <string name="widget_sync">Synchronizuj teraz</string>
 </resources>

@@ -86,6 +86,16 @@ class RingTileTextTest {
         assertNull(RingTileText.hr(tile(), now, words))
     }
 
+    @Test fun `the newest heart rate wins, whatever its source`() {
+        val live = 68 to now - 3 * 3_600_000
+        val stored = 82 to now - 2 * 3_600_000
+        val epoch = 76 to now - 5 * 60_000
+        assertEquals(epoch, RingTileText.newestHr(listOf(live, stored, epoch)))
+        assertEquals(stored, RingTileText.newestHr(listOf(live, stored, null)))
+        assertEquals(live, RingTileText.newestHr(listOf(live, null, null)))
+        assertNull(RingTileText.newestHr(listOf(null, null, null)))
+    }
+
     /** A heard ring turns silent by time alone; the widget must redraw at that moment. */
     @Test fun `the next change is when a heard ring goes quiet`() {
         val seen = now - 4 * 60_000

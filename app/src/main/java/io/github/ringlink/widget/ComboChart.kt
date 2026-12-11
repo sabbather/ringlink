@@ -114,6 +114,13 @@ object ComboChart {
             alpha = NIGHT_ALPHA
             style = Paint.Style.FILL
         }
+        // Delikatne tło tam, gdzie pomiarów naprawdę nie ma. Pustka bez wyjaśnienia wygląda
+        // jak błąd rysowania; pas mówi „tu nie było danych”, nie udając linii.
+        val noDataPaint = Paint().apply {
+            color = 0xFF808080.toInt()
+            alpha = 30
+            style = Paint.Style.FILL
+        }
         ChartAxis.clipNights(nights, from, to).forEach { span ->
             canvas.drawRect(x(span[0]), plotTop, x(span[1]), plotBottom, nightPaint)
         }
@@ -169,6 +176,12 @@ object ComboChart {
                 line.strokeWidth = 1f
                 canvas.drawLine(LEFT, py, plotRight, py, line)
                 canvas.drawText(label(v), LEFT - 9f, py + 8f, axisPaint)
+            }
+
+            // Puste pasy per metryka: HR/SpO₂ od pół godziny, rzadkie punkty dopiero od 3 h.
+            val gapMs = if (s.mode == Mode.BAND) DENSE_GAP_MS else BRIDGE_GAP_MS
+            ChartAxis.missingSpans(from, to, s.points.map { it.t }, gapMs).forEach { span ->
+                canvas.drawRect(x(span[0]), chartTop, x(span[1]), chartBottom, noDataPaint)
             }
 
             when (s.mode) {

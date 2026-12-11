@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,10 +36,12 @@ import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,6 +51,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.ringlink.R
 import io.github.ringlink.data.Metric
@@ -151,6 +156,8 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 }
 
                 TodayCard(vm)
+
+                BatteryHintCard(onOptOut = vm::requestBatteryExemption)
 
                 SectionCard(stringResource(R.string.rings_title)) {
                     if (ui.rings.isEmpty()) {
@@ -343,10 +350,6 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                         OutlinedButton(onClick = { vm.startLive(15) }) { Text("15 min") }
                         OutlinedButton(onClick = { vm.stopLive() }) { Text(stringResource(R.string.action_stop)) }
                     }
-                    OutlinedButton(onClick = { vm.requestBatteryExemption() }, Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.battery_opt_out))
-                    }
-                    Text(stringResource(R.string.battery_note), style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.live_mode_note), style = MaterialTheme.typography.bodySmall)
                 }
 
@@ -506,6 +509,48 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
 @Composable
 private fun modeName(mode: LiveMode): String =
     stringResource(if (mode == LiveMode.SPO2) R.string.measure_spo2 else R.string.measure_heart_rate)
+
+/**
+ * Huawei/EMUI lubi zamrażać aplikację w tle. Wtedy nie ma ani auto-pomiaru, ani syncu historii,
+ * a widżet pokazuje dziury — nie dlatego, że wykres jest zepsuty, tylko dlatego, że dane nie
+ * dotarły. Karta znika po wyłączeniu optymalizacji baterii, ale na Huaweiu zostaje z przypomnieniem
+ * o „Uruchamianiu aplikacji”, którego stanu nie da się sprawdzić z kodu.
+ */
+@Composable
+private fun BatteryHintCard(onOptOut: () -> Unit) {
+    val context = LocalContext.current
+    val activity = context as? ComponentActivity
+    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    fun isIgnoring() = power?.isIgnoringBatteryOptimizations(context.packageName) == true
+    var ignoring by remember { mutableStateOf(isIgnoring()) }
+
+    DisposableEffect(activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) ignoring = isIgnoring()
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
+    }
+
+    val huawei = Build.MANUFACTURER.equals("HUAWEI", ignoreCase = true) ||
+        Build.MANUFACTURER.equals("HONOR", ignoreCase = true)
+    // Na innych telefonach wyłączona optymalizacja kończy temat. Na Huaweiu EMUI ma jeszcze
+    // własne „Uruchamianie aplikacji”, którego nie da się sprawdzić z kodu — dlatego tam
+    // przypominamy o nim nawet wtedy, gdy Doze już nie ogranicza RingLinka.
+    if (ignoring && !huawei) return
+
+    SectionCard(stringResource(R.string.battery_title)) {
+        Text(
+            stringResource(if (ignoring) R.string.battery_note_huawei else R.string.battery_note),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (!ignoring) {
+            Button(onClick = onOptOut, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.battery_opt_out))
+            }
+        }
+    }
+}
 
 /**
  * One ring: whether it is reachable, its charge, and whether it is sitting in a charger.

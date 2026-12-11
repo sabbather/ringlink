@@ -87,6 +87,8 @@ class RingService : Service() {
     private val syncing = Mutex()
     private val measuring = Mutex()
     private var watchdogJob: Job? = null
+    private var syncRetryJob: Job? = null
+    @Volatile private var syncRetryPending = false
     private var autoHrJob: Job? = null
     @Volatile private var lastAutoHrAt = 0L
     /** Po nieudanej próbie (pierścień poza palcem) kolejna dopiero po pauzie — oszczędza baterię. */
@@ -209,6 +211,7 @@ class RingService : Service() {
         RingStatusWidget.request(applicationContext)
         idleJobs.values.forEach { it.cancel() }
         watchdogJob?.cancel()
+        syncRetryJob?.cancel()
         callAlertJob?.cancel()
         callMonitor?.stop()
         clients.values.forEach { it.disconnect() }
@@ -901,9 +904,17 @@ class RingService : Service() {
         lastReadyAt[address] = now
         if (syncing.isLocked || measuring.isLocked) return
         val quiet = settings.isQuietHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
-        if (!reconnectSyncWanted(away, now - settings.lastSyncAt, quiet)) return
-        L.i("ring $address is back (away ${away ?: "unknown"} ms): syncing now")
-        scope.launch { syncAll(force = true) }
+        scope.launch {
+            // Historia bywa starsza niż „ostatni sync": proces mógł zginąć albo ring był poza
+            // zasięgiem. Wtedy sam powrót łącza jest okazją, nawet po krótkiej przerwie.
+            val newest = runCatching {
+                repo.newestCounter(address)?.let { clock.toEpochMillis(it) }
+            }.getOrNull()
+            val stale = staleHistoryWanted(now, settings.lastSyncAt, newest, quiet)
+            if (!stale && !reconnectSyncWanted(away, now - settings.lastSyncAt, quiet)) return@launch
+            L.i("ring $address is back (away ${away ?: "unknown"} ms): syncing now")
+            syncAll(force = true)
+        }
     }
 
     /** Sync poza zwykłym cyklem, gdy jest okazja: powrót łącza, zdjęcie z ładowarki. */
@@ -912,6 +923,19 @@ class RingService : Service() {
         if (System.currentTimeMillis() - settings.lastSyncAt < RECONNECT_SYNC_MIN_GAP_MS) return
         L.i("sync now: $reason")
         scope.launch { syncAll(force = true) }
+    }
+
+    /** Po nieudanym odczycie przy działającym łączu jedna spokojna próba za kilka minut. */
+    private fun scheduleSyncRetry() {
+        if (syncRetryPending) return
+        syncRetryPending = true
+        syncRetryJob = scope.launch {
+            delay(SYNC_RETRY_MS)
+            syncRetryPending = false
+            // Udany sync w międzyczasie załatwił sprawę — nie budzimy pierścienia bez potrzeby.
+            if (System.currentTimeMillis() - settings.lastSyncAt < SYNC_RETRY_MS) return@launch
+            if (!syncing.isLocked && !measuring.isLocked) syncAll(force = true)
+        }
     }
 
     /** Czy auto-sync może się teraz odbyć: poza godzinami ciszy i nie częściej niż co 6 godzin. */
@@ -934,15 +958,36 @@ class RingService : Service() {
             }
             state.value = state.value.copy(syncing = true, status = getString(R.string.service_syncing))
             var total = 0
+            var attempted = 0
+            var reached = 0
             try {
                 for (ring in settings.rings) {
                     if (!ensureConnected(ring.address)) {
                         L.w("sync skipped for ${ring.shortName}: unreachable")
                         continue
                     }
-                    total += syncOne(ring)
+                    attempted++
+                    val epochs = syncOne(ring)
+                    if (epochs != null) {
+                        reached++
+                        total += epochs
+                    }
                 }
-                L.i("sync done: $total records")
+                if (reached == 0) {
+                    // Nie zapisuj „udanego" syncu, gdy żaden pierścień nie oddał historii:
+                    // inaczej następna próba czeka godzinę, a widżet ma dziurę do następnego cyklu.
+                    L.w("sync done: no ring reached")
+                    state.value = state.value.copy(
+                        status = getString(
+                            if (attempted > 0) R.string.sync_failed else R.string.service_no_ring,
+                        ),
+                    )
+                    // Łącze było, ale odczyt się nie udał (np. pierścień właśnie kończył
+                    // pomiar). Spróbuj niedługo, zamiast czekać do następnej godziny.
+                    if (attempted > 0) scheduleSyncRetry()
+                    return@withLock
+                }
+                L.i("sync done: $total records from $reached ring(s)")
                 settings.epochAnchor = clock.epoch()
                 settings.epochCalibrated = clock.isCalibrated()
                 settings.lastSyncAt = System.currentTimeMillis()
@@ -962,12 +1007,12 @@ class RingService : Service() {
                         L.e("health connect export failed", e)
                     }
                 }
+                // Noc jest już w bazie — niech sama pojedzie na serwer (bez „Upload now").
+                UploadWorker.afterSync(this)
             } finally {
                 state.value = state.value.copy(syncing = false)
             }
         }
-        // Noc jest już w bazie — niech sama pojedzie na serwer (bez „Upload now").
-        UploadWorker.afterSync(this)
         // Widżet (wykresy, słupki snu) ma od razu pokazać nowe dane.
         RingStatusWidget.request(this)
     }
@@ -1018,7 +1063,11 @@ class RingService : Service() {
         L.i("health connect export: $exported rows, $sleep sleep sessions, $steps step quarters, $temperature temperature hours")
     }
 
-    private suspend fun syncOne(ring: Ring): Int {
+    /**
+     * Drain one ring. Returns how many epochs landed, or null when the ring could not be read —
+     * a null must not count as a successful sync, or the next attempt waits a whole cycle.
+     */
+    private suspend fun syncOne(ring: Ring): Int? {
         val client = clientFor(ring.address)
         sessionRing = ring.address
         val job = idleJobs.remove(ring.address)
@@ -1027,7 +1076,7 @@ class RingService : Service() {
             val session = SyncSession(ring.address, client, liveSink(ring.address), clock)
             if (!session.authenticate()) {
                 L.e("auth failed for ${ring.shortName}")
-                return 0
+                return null
             }
             val epochBefore = clock.epoch()
             val stats = session.syncHistory()
@@ -1423,8 +1472,14 @@ class RingService : Service() {
 
         /** A sync used only to wake a silent ring, at most this often. */
         private const val FALLBACK_SYNC_MIN_GAP_MS = 30 * 60_000L
-        /** Odstęp między zwykłymi auto-syncami (robot okresowy i połączenie bez dłuższej przerwy). */
-        private const val MIN_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000L
+        /** Po nieudanym odczycie historii (łącze było) jedna ponowna próba za tyle. */
+        private const val SYNC_RETRY_MS = 5 * 60_000L
+        /**
+         * Odstęp między zwykłymi auto-syncami. WorkManager chodzi co godzinę, więc zostawiamy
+         * kilka minut zapasu na dryf i nieudane okno — inaczej każdy robot wypadałby tuż
+         * przed upływem godziny i sync faktycznie szedłby co dwie.
+         */
+        private const val MIN_SYNC_INTERVAL_MS = 55 * 60_000L
         private const val STALE_BUZZ_MS = 15_000L
         private const val WATCHDOG_INTERVAL_MS = 45_000L
         /** Jak często pętla auto-pomiaru sprawdza, czy już czas (sam pomiar co N minut). */
@@ -1516,6 +1571,8 @@ private const val RECONNECT_AWAY_MIN_MS = 5 * 60_000L
 private const val RECONNECT_STALE_MS = 60 * 60_000L
 /** Dwa synci nie idą jeden za drugim, nawet jeśli łącze skacze. */
 private const val RECONNECT_SYNC_MIN_GAP_MS = 2 * 60_000L
+/** Najnowsza epoka starsza niż tyle znaczy, że na wykresie będzie dziura. */
+internal const val HISTORY_STALE_MS = 30 * 60_000L
 
 /** Nocą sync dopiero po tak długiej nieobecności — bez PPG, tylko odczyt historii. */
 private const val RECONNECT_QUIET_AWAY_MIN_MS = 30 * 60_000L
@@ -1533,4 +1590,23 @@ internal fun reconnectSyncWanted(awayMs: Long?, sinceSyncMs: Long, quiet: Boolea
     if (quiet) return awayMs != null && awayMs >= RECONNECT_QUIET_AWAY_MIN_MS
     // Pierwszy kontakt: nieobecność nieznana, więc liczy się wiek ostatniego synca.
     return if (awayMs == null) sinceSyncMs > RECONNECT_STALE_MS else awayMs >= RECONNECT_AWAY_MIN_MS
+}
+
+/**
+ * Czy historia jest tak stara, że sam powrót łącza powinien ją ściągnąć — nawet po krótkiej
+ * przerwie. Pierścień trzyma ponad dobę epok, więc [HISTORY_STALE_MS] to jeszcze nie ryzyko
+ * utraty danych, tylko granica, po której wykres widżetu zaczyna mieć widoczną dziurę.
+ *
+ * W godzinach ciszy nie budzimy pierścienia bez potrzeby: tam liczy się tylko
+ * [reconnectSyncWanted] (dłuższa nieobecność).
+ */
+internal fun staleHistoryWanted(
+    nowMs: Long,
+    lastSyncAt: Long,
+    newestEpochAt: Long?,
+    quiet: Boolean = false,
+): Boolean {
+    if (quiet) return false
+    if (nowMs - lastSyncAt < RECONNECT_SYNC_MIN_GAP_MS) return false
+    return newestEpochAt == null || nowMs - newestEpochAt > HISTORY_STALE_MS
 }

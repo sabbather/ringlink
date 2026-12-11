@@ -147,4 +147,6 @@
     <string name="chart_range_avg">%1$s–%2$s %3$s&#160;&#160;·&#160;&#160;avg %4$s</string>
     <string name="chart_goal">goal</string>
     <string name="chart_avg">avg</string>
+    <!-- Status tab: keeping the background service alive -->
+    <string name="battery_title">Background reliability</string>
 </resources>

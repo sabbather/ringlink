@@ -106,6 +106,25 @@ object ChartAxis {
         gapMs > denseMs && gapMs <= bridgeMs
 
     /**
+     * Odcinki bez danych w oknie [from, to]: przed pierwszym punktem, między punktami odległymi
+     * bardziej niż [gapMs] i po ostatnim. Służą do delikatnego tła „brak danych” — nie do
+     * wymyślania przebiegu między pomiarami.
+     */
+    fun missingSpans(from: Long, to: Long, times: List<Long>, gapMs: Long): List<LongArray> {
+        if (to <= from) return emptyList()
+        val inside = times.filter { it in from..to }.sorted()
+        if (inside.isEmpty()) return listOf(longArrayOf(from, to))
+        val out = ArrayList<LongArray>()
+        var cursor = from
+        for (t in inside) {
+            if (t - cursor > gapMs) out += longArrayOf(cursor, t)
+            cursor = maxOf(cursor, t)
+        }
+        if (to - cursor > gapMs) out += longArrayOf(cursor, to)
+        return out
+    }
+
+    /**
      * Noce scalone w rozłączne przedziagi i przycięte do okna wykresu. Nakładające się prostokąty
      * rysowane osobno dawałyby jaśniejsze i ciemniejsze pasy tam, gdzie się przecinały.
      */
