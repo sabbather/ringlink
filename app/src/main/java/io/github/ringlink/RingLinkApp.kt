@@ -14,6 +14,7 @@ class RingLinkApp : Application() {
     override fun onCreate() {
         super.onCreate()
         SyncWorker.schedule(this)
+        SyncWorker.scheduleNight(this)
         UploadWorker.schedule(this)
         AutoBackup.schedule(this)
         BackupJobs.onAppStart(this)
