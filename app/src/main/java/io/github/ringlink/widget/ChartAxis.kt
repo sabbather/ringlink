@@ -81,6 +81,31 @@ object ChartAxis {
     const val MIN_HOUR_LABEL_PX = 44f
 
     /**
+     * Dzieli posortowane czasy [times] na odcinki gęstych danych: nowy odcinek zaczyna się, gdy
+     * przerwa od poprzedniego punktu przekracza [denseMs]. Zwraca zakresy indeksów.
+     */
+    fun denseRuns(times: List<Long>, denseMs: Long): List<IntRange> {
+        if (times.isEmpty()) return emptyList()
+        val out = ArrayList<IntRange>()
+        var start = 0
+        for (i in 1 until times.size) {
+            if (times[i] - times[i - 1] > denseMs) {
+                out += start until i
+                start = i
+            }
+        }
+        out += start until times.size
+        return out
+    }
+
+    /**
+     * Czy lukę o długości [gapMs] wolno przerysować linią przerywaną: musi być większa niż odstęp
+     * gęstych danych (czyli naprawdę luką), ale nie większa niż [bridgeMs] — dłuższej nie zmyślamy.
+     */
+    fun bridgeWanted(gapMs: Long, denseMs: Long, bridgeMs: Long): Boolean =
+        gapMs > denseMs && gapMs <= bridgeMs
+
+    /**
      * Noce scalone w rozłączne przedziagi i przycięte do okna wykresu. Nakładające się prostokąty
      * rysowane osobno dawałyby jaśniejsze i ciemniejsze pasy tam, gdzie się przecinały.
      */

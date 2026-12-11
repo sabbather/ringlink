@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.DashPathEffect
 import android.graphics.Path
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -22,8 +23,10 @@ import kotlin.math.round
  * Elementy:
  *  - pionowa linia na każdej pełnej godzinie, przez wszystkie paski, z podpisem godziny,
  *  - cieniowanie nocy (tło), żeby sen był widoczny bez legendy,
- *  - pasmo min–max + mediana (HR, SpO₂) — surowe pomiary są zbyt zaszumione,
+ *  - pasmo min–max + cienka mediana (HR, SpO₂) — surowe pomiary są zbyt zaszumione,
  *  - punkty (HRV, stres) — te metryki są z natury rzadkie, linia kłamałaby,
+ *  - rzadkie dane łączy cienka linia **przerywana** (do 3 h), więc trend widać, ale nie
+ *    udajemy pomiarów, których nie było,
  *  - „ładne" znaczniki osi Y (40 · 60 · 80 · 100, nie skrajne 39 i 97).
  *
  * Obliczenia osi są w [ChartAxis], żeby dało się je sprawdzić na JVM.
@@ -57,9 +60,10 @@ object ComboChart {
 
     data class Night(val from: Long, val to: Long)
 
-    /** Przerwa w danych dłuższa niż tyle pozostaje przerwą: ani linia, ani pasmo jej nie zamyka. */
-    private const val BAND_GAP_MS = 30 * 60_000L
-    private const val DOTS_GAP_MS = 60 * 60_000L
+    /** Przerwa w danych dłuższa niż tyle to już luka: dane rzadkie, nie ciągłe. */
+    private const val DENSE_GAP_MS = 30 * 60_000L
+    /** Lukę do 3 h łączy cienka linia przerywana; dłuższej nie rysujemy wcale. */
+    private const val BRIDGE_GAP_MS = 3 * 60 * 60_000L
 
     fun render(
         strips: List<Strip>,
@@ -186,19 +190,9 @@ object ComboChart {
         else String.format(Locale.getDefault(), "%.1f", v)
     }
 
-    private fun segments(points: List<Point>, gapMs: Long): List<List<Point>> {
-        val out = ArrayList<List<Point>>()
-        var run = ArrayList<Point>()
-        points.forEachIndexed { k, p ->
-            if (k > 0 && p.t - points[k - 1].t > gapMs) {
-                if (run.isNotEmpty()) out += run
-                run = ArrayList()
-            }
-            run += p
-        }
-        if (run.isNotEmpty()) out += run
-        return out
-    }
+    private fun segments(points: List<Point>): List<List<Point>> =
+        ChartAxis.denseRuns(points.map { it.t }, DENSE_GAP_MS)
+            .map { points.subList(it.first, it.last + 1) }
 
     private fun paint(color: Int, alpha: Int, width: Float, fill: Boolean = false) =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -210,11 +204,35 @@ object ComboChart {
             strokeJoin = Paint.Join.ROUND
         }
 
-    /** Pasmo min–max (delikatne) + mediana (linia); przerwa w danych zamyka pasmo i zaczyna nowe. */
+    /** Delikatna linia przerywana przez lukę w danych; nic nie rysuje, jeśli luka jest za długa. */
+    private fun drawBridges(
+        canvas: Canvas,
+        runs: List<List<Point>>,
+        x: (Long) -> Float,
+        y: (Float) -> Float,
+        color: Int,
+    ) {
+        if (runs.size < 2) return
+        val bridge = paint(color, 120, 2f).apply {
+            pathEffect = DashPathEffect(floatArrayOf(8f, 8f), 0f)
+        }
+        for (i in 1 until runs.size) {
+            val a = runs[i - 1].last()
+            val b = runs[i].first()
+            if (!ChartAxis.bridgeWanted(b.t - a.t, DENSE_GAP_MS, BRIDGE_GAP_MS)) continue
+            canvas.drawLine(x(a.t), y(a.v), x(b.t), y(b.v), bridge)
+        }
+    }
+
+    /**
+     * Pasmo min–max (delikatne) + cienka mediana. Gęste odcinki są ciągłe; przy rzadkich danych
+     * linię zastępuje przerywana, a kropki pokazują, gdzie naprawdę stał pomiar.
+     */
     private fun drawBand(canvas: Canvas, s: Strip, x: (Long) -> Float, y: (Float) -> Float, color: Int) {
         val bandPaint = paint(color, BAND_ALPHA, 0f, fill = true)
-        val linePaint = paint(color, 255, 4f)
-        segments(s.points, BAND_GAP_MS).forEach { run ->
+        val linePaint = paint(color, 255, 2.5f)
+        val runs = segments(s.points)
+        runs.forEach { run ->
             if (run.size < 2) return@forEach
             val band = Path()
             run.forEachIndexed { k, p -> if (k == 0) band.moveTo(x(p.t), y(p.hi ?: p.v)) else band.lineTo(x(p.t), y(p.hi ?: p.v)) }
@@ -226,22 +244,35 @@ object ComboChart {
             run.forEachIndexed { k, p -> if (k == 0) median.moveTo(x(p.t), y(p.v)) else median.lineTo(x(p.t), y(p.v)) }
             canvas.drawPath(median, linePaint)
         }
-        // Pojedynczy punkt bez sąsiadów: kropka, żeby pomiar nie zniknął.
+        drawBridges(canvas, runs, x, y, color)
+
+        // Kropki przy pojedynczych pomiarach i na krańcach każdej luki — tam dane są rzadkie.
         val dot = paint(color, 255, 0f, fill = true)
-        segments(s.points, BAND_GAP_MS).filter { it.size == 1 }.forEach { run ->
-            canvas.drawCircle(x(run[0].t), y(run[0].v), 5f, dot)
+        runs.forEachIndexed { i, run ->
+            if (run.size == 1) {
+                canvas.drawCircle(x(run[0].t), y(run[0].v), 5f, dot)
+            } else {
+                if (i > 0) canvas.drawCircle(x(run.first().t), y(run.first().v), 5f, dot)
+                if (i < runs.lastIndex) canvas.drawCircle(x(run.last().t), y(run.last().v), 5f, dot)
+            }
         }
     }
 
-    /** Cienka linia łączy punkty (ciągłość trendu), a kropki przypominają, że to pojedyncze pomiary. */
+    /**
+     * Cienka linia łączy punkty (ciągłość trendu), kropki przypominają, że to pojedyncze pomiary.
+     * Gdy punkty są rzadkie, linię zastępuje przerywana — tak samo jak w paśmie.
+     */
     private fun drawDots(canvas: Canvas, s: Strip, x: (Long) -> Float, y: (Float) -> Float, color: Int) {
         val linkPaint = paint(color, 120, 2.5f)
         val dotPaint = paint(color, 255, 0f, fill = true)
-        segments(s.points, DOTS_GAP_MS).forEach { run ->
+        val runs = segments(s.points)
+        runs.forEach { run ->
+            if (run.size < 2) return@forEach
             val link = Path()
             run.forEachIndexed { k, p -> if (k == 0) link.moveTo(x(p.t), y(p.v)) else link.lineTo(x(p.t), y(p.v)) }
-            if (run.size > 1) canvas.drawPath(link, linkPaint)
-            run.forEach { p -> canvas.drawCircle(x(p.t), y(p.v), 5f, dotPaint) }
+            canvas.drawPath(link, linkPaint)
         }
+        drawBridges(canvas, runs, x, y, color)
+        runs.forEach { run -> run.forEach { p -> canvas.drawCircle(x(p.t), y(p.v), 5f, dotPaint) } }
     }
 }

@@ -1,6 +1,7 @@
 package io.github.ringlink.widget
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
@@ -70,5 +71,29 @@ class ChartAxisTest {
         assertEquals(1, spans.size)
         assertEquals(at(23, 0), spans[0][0])
         assertEquals(at(7, 30) + day, spans[0][1])
+    }
+
+    @Test
+    fun `dense runs split only where the gap is wider than the threshold`() {
+        val t = at(20, 0)
+        val minute = 60_000L
+        // 0, 15, 46, 61 min: przerwy 15 i 15 min zostają w odcinku, 31 min rozdziela.
+        val times = listOf(t, t + 15 * minute, t + 46 * minute, t + 61 * minute)
+        assertEquals(listOf(0..1, 2..3), ChartAxis.denseRuns(times, 30 * minute))
+        // Dokładnie 30 min to jeszcze gęste dane, nie luka.
+        assertEquals(listOf(0..1), ChartAxis.denseRuns(listOf(t, t + 30 * minute), 30 * minute))
+        assertTrue(ChartAxis.denseRuns(emptyList(), 30 * minute).isEmpty())
+    }
+
+    @Test
+    fun `only short gaps get a dashed bridge`() {
+        val dense = 30 * 60_000L
+        val bridge = 3 * 3_600_000L
+        // Godzina to za krótko na lukę, 2 h to luka do przerysowania, 3 h jeszcze wolno.
+        assertFalse(ChartAxis.bridgeWanted(30 * 60_000L, dense, bridge))
+        assertTrue(ChartAxis.bridgeWanted(2 * 3_600_000L, dense, bridge))
+        assertTrue(ChartAxis.bridgeWanted(3 * 3_600_000L, dense, bridge))
+        // Dłuższej przerwy nie zmyślamy linią.
+        assertFalse(ChartAxis.bridgeWanted(3 * 3_600_000L + 1, dense, bridge))
     }
 }
