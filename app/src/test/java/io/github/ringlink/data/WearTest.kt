@@ -50,9 +50,24 @@ class WearTest {
 
     @Test fun `worn holds through unsure readings for a while, then lapses`() {
         val t = WearTracker()
+        assertEquals(WearState.UNKNOWN, t.state)
         assertTrue(t.update(0, WearEvidence.WORN))
         assertTrue(t.update(10 * 60_000L, WearEvidence.UNSURE))
         assertFalse(t.update(16 * 60_000L, WearEvidence.UNSURE))
+        // Cisza nie mówi, że zdjęto — mówi, że nie wiadomo.
+        assertEquals(WearState.UNKNOWN, t.state)
+    }
+
+    /**
+     * Pierścień zdjęty z ładowarki na chłodny, nieruchomy palec: kolejne odczyty nic nie mówią.
+     * Wcześniej „zdjęty" zostawało na ekranie mimo pierścienia na palcu.
+     */
+    @Test fun `an off answer does not stick once readings stop telling`() {
+        val t = WearTracker()
+        assertFalse(t.update(0, WearEvidence.OFF))
+        assertEquals(WearState.OFF, t.state)
+        assertFalse(t.update(60_000L, WearEvidence.UNSURE))
+        assertEquals(WearState.UNKNOWN, t.state)
     }
 
     @Test fun `unsure never makes a ring worn, and the charger ends it at once`() {

@@ -2,6 +2,7 @@ package io.github.ringlink.ble
 
 import android.content.res.Resources
 import io.github.ringlink.R
+import io.github.ringlink.data.WearState
 
 /**
  * Tekst stałego powiadomienia usługi — czysta logika, do testów na JVM.
@@ -17,7 +18,8 @@ object ServiceNoticeText {
         val connected: Boolean,
         val battery: Int?,
         val onCharger: Boolean,
-        val worn: Boolean,
+        /** Gdzie pierścień jest według dowodów; [WearState.UNKNOWN] nie twierdzi nic. */
+        val wear: WearState,
     )
 
     /** Napisy powiadomienia w języku telefonu — czytane z zasobów, żeby logikę dało się testować. */
@@ -61,13 +63,16 @@ object ServiceNoticeText {
         val detail = rings.joinToString(" · ") { ring ->
             val charge = ring.battery?.let { "$it%" }
             // Stan ładowania jest znany dopiero, gdy pierścień przyśle deskryptor, więc do
-            // tego czasu lepiej nic nie twierdzić, niż pisać „na palcu" bez dowodu.
+            // tego czasu lepiej nic nie twierdzić, niż pisać „na palcu" bez dowodu. Tak samo
+            // brak dowodu w żadną stronę to nie „zdjęty": chłodna, nieruchoma dłoń czyta się
+            // jak pierścień na biurku.
             val where = when {
                 !ring.connected -> words.offline
                 ring.onCharger -> words.charging
                 ring.battery == null -> words.connected
-                ring.worn -> words.worn
-                else -> words.offFinger
+                ring.wear == WearState.WORN -> words.worn
+                ring.wear == WearState.OFF -> words.offFinger
+                else -> words.connected
             }
             listOfNotNull(ring.shortName, charge, where).joinToString(" ")
         }

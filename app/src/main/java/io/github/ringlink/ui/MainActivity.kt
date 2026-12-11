@@ -51,6 +51,7 @@ import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.ringlink.R
 import io.github.ringlink.data.Metric
+import io.github.ringlink.data.WearState
 import io.github.ringlink.health.HealthExporter
 import io.github.ringlink.ble.RingService
 import io.github.ringlink.backup.BackupJobs
@@ -167,7 +168,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                                 skinTemp = live?.skinTemp,
                                 info = live?.info?.summary(),
                                 caseLine = live?.let { caseLine(it) },
-                                worn = live?.worn == true,
+                                wear = live?.wear ?: WearState.UNKNOWN,
                                 onRemove = { vm.removeRing(ring.address) },
                             )
                         }
@@ -522,7 +523,7 @@ private fun RingRow(
     skinTemp: Double?,
     info: String?,
     caseLine: String?,
-    worn: Boolean,
+    wear: WearState,
     onRemove: () -> Unit,
 ) {
     val res = LocalContext.current.resources
@@ -534,18 +535,24 @@ private fun RingRow(
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             val charge = battery?.let { "$it%" } ?: "—"
-            // Nie zgadujemy „na palcu": pierścień może być połączony i leżeć na biurku.
-            val where = when {
-                !connected -> R.string.ring_no_connection
-                onCharger -> R.string.ring_charging
-                battery == null -> R.string.ring_connected
-                worn -> R.string.ring_worn
-                else -> R.string.ring_off_finger
-            }
+            // Nie zgadujemy w żadną stronę: połączony pierścień może leżeć na biurku,
+            // a chłodny palec czyta się tak samo — wtedy mówimy tylko „połączony".
+            val where = RingWhereText.of(
+                connected = connected,
+                onCharger = onCharger,
+                wear = wear,
+                words = RingWhereText.Words(
+                    noConnection = res.getString(R.string.ring_no_connection),
+                    charging = res.getString(R.string.ring_charging),
+                    connected = res.getString(R.string.ring_connected),
+                    worn = res.getString(R.string.ring_worn),
+                    offFinger = res.getString(R.string.ring_off_finger),
+                ),
+            )
             val motor = if (canVibrate) "" else res.getString(R.string.ring_no_motor)
             val temp = skinTemp?.let { res.getString(R.string.ring_skin_temp, "%.1f".format(it)) } ?: ""
             Text(
-                "$charge · ${res.getString(where)}$temp$motor",
+                "$charge · $where$temp$motor",
                 style = MaterialTheme.typography.bodySmall,
             )
             caseLine?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

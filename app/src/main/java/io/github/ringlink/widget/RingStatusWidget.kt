@@ -28,6 +28,7 @@ import io.github.ringlink.data.EpochEntity
 import io.github.ringlink.data.RingDao
 import io.github.ringlink.data.RingDatabase
 import io.github.ringlink.data.Settings
+import io.github.ringlink.data.WearState
 import io.github.ringlink.ui.MainActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -213,6 +214,8 @@ class RingStatusWidget : AppWidgetProvider() {
                 val state = live?.ringOrNull(ring.address)
                 // Set only by a reading this run of the service has handled.
                 val judged = state?.skinTemp != null
+                // Dowód w którąkolwiek stronę; cisza w chłodnej dłoni nie mówi nic.
+                val wearDecided = state?.wear == WearState.WORN || state?.wear == WearState.OFF
                 val freshLive = if (ring.address.equals(primary, ignoreCase = true)) liveHr else null
                 val epochHr = dao.latestHeartRate(ring.address)
                 // Pomiar live z bazy: po restarcie usługi stan w pamięci jest pusty,
@@ -223,8 +226,8 @@ class RingStatusWidget : AppWidgetProvider() {
                     battery = latest?.batteryPercent ?: state?.battery,
                     connected = state?.connected == true,
                     charging = if (judged) state!!.onCharger else latest?.onCharger ?: false,
-                    wearKnown = judged,
-                    worn = state?.worn == true,
+                    wearKnown = wearDecided,
+                    worn = state?.wear == WearState.WORN,
                     lastSeenAt = latest?.recordedAt,
                     docked = latest?.caseBattery != null,
                     casePercent = case?.caseBattery,

@@ -10,7 +10,10 @@ data class RingTile(
     /** Whether the link is up. Without the service running there is no link at all. */
     val connected: Boolean,
     val charging: Boolean,
-    /** Whether this run of the service has had a reading to judge wear by; until then, say nothing. */
+    /**
+     * Whether wear is actually known. A cool, still finger reads like a ring on the desk, so an
+     * unsure reading — and the time before the first one — says nothing about the finger.
+     */
     val wearKnown: Boolean,
     val worn: Boolean,
     /** When the ring's latest reading was taken. */

@@ -3,6 +3,15 @@ package io.github.ringlink.data
 /** What one reading says about whether its ring is on a finger. */
 enum class WearEvidence { WORN, OFF, UNSURE, LEFT_CHARGER }
 
+/**
+ * What is known about a ring being on a finger, as opposed to what is guessed.
+ *
+ * [UNKNOWN] is a real answer: a cool, still finger and a ring on the desk read the same, so
+ * neither "worn" nor "off" is said without evidence. Screens used to turn that silence into
+ * "off finger" and claim a ring was taken off while it was on the hand — see [WearTracker].
+ */
+enum class WearState { WORN, OFF, UNKNOWN }
+
 /** Temperatures around the ring, when known: the room's, from a docked ring, and outdoors. */
 data class Ambient(val roomC: Double? = null, val outdoorC: Double? = null)
 
@@ -120,29 +129,38 @@ object WearRules {
     }
 }
 
-/** One ring's wear state over time: evidence decides, and an unsure reading keeps a recent "worn". */
+/**
+ * One ring's wear state over time: evidence decides, an unsure reading keeps a recent "worn", and
+ * an expired or contradicted answer becomes [WearState.UNKNOWN] rather than "off".
+ */
 class WearTracker(
     private val holdMs: Long = WearRules.HOLD_MS,
     private val leftChargerHoldMs: Long = WearRules.LEFT_CHARGER_HOLD_MS,
 ) {
-    private var worn = false
     private var wornUntil = Long.MIN_VALUE
 
-    val isWorn: Boolean get() = worn
+    var state: WearState = WearState.UNKNOWN
+        private set
+
+    val isWorn: Boolean get() = state == WearState.WORN
 
     fun update(atMillis: Long, evidence: WearEvidence): Boolean {
         when (evidence) {
             WearEvidence.WORN -> {
-                worn = true
+                state = WearState.WORN
                 wornUntil = atMillis + holdMs
             }
             WearEvidence.LEFT_CHARGER -> {
-                worn = true
+                state = WearState.WORN
                 wornUntil = maxOf(wornUntil, atMillis + leftChargerHoldMs)
             }
-            WearEvidence.OFF -> worn = false
-            WearEvidence.UNSURE -> if (worn && atMillis > wornUntil) worn = false
+            WearEvidence.OFF -> state = WearState.OFF
+            // Cisza nie jest dowodem w żadną stronę: „na palcu" trzyma się jeszcze kwadrans,
+            // a raz zobaczone „zdjęty" (ładowarka, zimno na dworze) nie jest powtarzane w kółko
+            // po zdjęciu z ładowarki — bez dowodu odpowiedź brzmi „nie wiadomo".
+            WearEvidence.UNSURE ->
+                if (state != WearState.WORN || atMillis > wornUntil) state = WearState.UNKNOWN
         }
-        return worn
+        return isWorn
     }
 }

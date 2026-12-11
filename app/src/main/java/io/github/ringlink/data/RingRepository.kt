@@ -51,7 +51,9 @@ class RingRepository(private val dao: RingDao) {
     /** When each ring last came off its charger — see [isJustOffCharger]. */
     private val leftChargerAt = HashMap<String, Long>()
 
-    fun isWorn(ringId: String): Boolean = synchronized(wear) { wear[ringId]?.isWorn ?: false }
+    /** Co wiadomo o założeniu: na palcu, zdjęty albo brak dowodu — patrz [WearTracker]. */
+    fun wearState(ringId: String): WearState =
+        synchronized(wear) { wear[ringId]?.state ?: WearState.UNKNOWN }
 
     /**
      * Zmierzony puls to dowód palca — nawet gdy temperatura wątpi.

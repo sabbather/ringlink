@@ -1,5 +1,6 @@
 package io.github.ringlink.ble
 
+import io.github.ringlink.data.WearState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -13,7 +14,7 @@ class ServiceNoticeTextTest {
         worn = "worn", offFinger = "off finger", openApp = "Open RingLink to add a ring",
     )
 
-    private val worn = ServiceNoticeText.Ring("RingConn Gen3-FC42", connected = true, battery = 38, onCharger = false, worn = true)
+    private val worn = ServiceNoticeText.Ring("RingConn Gen3-FC42", connected = true, battery = 38, onCharger = false, wear = WearState.WORN)
 
     @Test
     fun sameReadingsGiveTheSameText() {
@@ -57,8 +58,18 @@ class ServiceNoticeTextTest {
     @Test
     fun ringWithoutAReadingIsOnlyConnected() {
         // Bateria i stan ładowania nieznane: nic więcej nie jest twierdzone.
-        val unknown = ServiceNoticeText.Ring("RingConn Gen3-FC42", connected = true, battery = null, onCharger = false, worn = false)
+        val unknown = ServiceNoticeText.Ring("RingConn Gen3-FC42", connected = true, battery = null, onCharger = false, wear = WearState.UNKNOWN)
         assertEquals("FC42 connected", ServiceNoticeText.of(listOf(unknown), words).second)
+    }
+
+    @Test
+    fun noWearEvidenceSaysConnectedRatherThanOffTheFinger() {
+        // Po restarcie usługi, przed pierwszym pomiarem tętna, nie wiadomo, gdzie jest pierścień.
+        // Wcześniej powiadomienie mówiło wtedy „zdjęty", choć pierścień był na palcu.
+        val unsure = worn.copy(wear = WearState.UNKNOWN)
+        assertEquals("FC42 38% connected", ServiceNoticeText.of(listOf(unsure), words).second)
+        val off = worn.copy(wear = WearState.OFF)
+        assertEquals("FC42 38% off finger", ServiceNoticeText.of(listOf(off), words).second)
     }
 
     @Test

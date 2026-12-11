@@ -20,6 +20,7 @@ import io.github.ringlink.data.Ring
 import io.github.ringlink.data.RingDatabase
 import io.github.ringlink.data.StepStore
 import io.github.ringlink.data.WearRules
+import io.github.ringlink.data.WearState
 import io.github.ringlink.weather.WeatherStore
 import io.github.ringlink.widget.RingStatusWidget
 import io.github.ringlink.data.RingRepository
@@ -446,7 +447,7 @@ class RingService : Service() {
             it.copy(
                 battery = d.batteryPercent,
                 onCharger = charging,
-                worn = repo.isWorn(address),
+                wear = repo.wearState(address),
                 skinTemp = d.skinTempA,
                 caseBattery = d.caseBatteryPercent,
                 caseCharging = d.caseCharging,
@@ -730,7 +731,7 @@ class RingService : Service() {
                     )
                 }
                 val target = AutoHrRules.preferred(candidates) { ring ->
-                    state.value.ringOrNull(ring.address)?.worn == true
+                    state.value.ringOrNull(ring.address)?.wear == WearState.WORN
                 } ?: continue
 
                 lastAutoHrAt = now
@@ -1105,7 +1106,7 @@ class RingService : Service() {
             if (result != null) {
                 // Kontakt potwierdzony pomiarem, choć temperatura mogła mówić „stół".
                 repo.noteWorn(ring.address)
-                updateRing(ring.address) { it.copy(worn = true) }
+                updateRing(ring.address) { it.copy(wear = WearState.WORN) }
             }
             if (result != null && mode == LiveMode.HEART_RATE) {
                 val at = System.currentTimeMillis()
@@ -1311,7 +1312,7 @@ class RingService : Service() {
 
     private fun notificationText(): Pair<String, String> = ServiceNoticeText.of(
         state.value.rings.map {
-            ServiceNoticeText.Ring(it.name, it.connected, it.battery, it.onCharger, it.worn)
+            ServiceNoticeText.Ring(it.name, it.connected, it.battery, it.onCharger, it.wear)
         },
         noticeWords,
     )
@@ -1337,8 +1338,11 @@ class RingService : Service() {
         val connected: Boolean = false,
         val battery: Int? = null,
         val onCharger: Boolean = false,
-        /** Judged from temperature, steps and the surroundings, not stated by the ring — see WearRules. */
-        val worn: Boolean = false,
+        /**
+         * Judged from temperature, steps and the surroundings, not stated by the ring — see
+         * [WearRules]. [WearState.UNKNOWN] means nothing has said either way, so no place is claimed.
+         */
+        val wear: WearState = WearState.UNKNOWN,
         val skinTemp: Double? = null,
         val info: DeviceInfo? = null,
         val caseBattery: Int? = null,
