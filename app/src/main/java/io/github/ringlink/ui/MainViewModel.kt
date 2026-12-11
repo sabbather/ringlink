@@ -34,6 +34,7 @@ import io.github.ringlink.data.Settings
 import io.github.ringlink.data.DeviceStateEntity
 import io.github.ringlink.data.EpochEntity
 import io.github.ringlink.data.PendingCoffeeEntity
+import io.github.ringlink.data.LiveHrEntity
 import io.github.ringlink.data.Summary
 import io.github.ringlink.health.HealthExporter
 import io.github.ringlink.health.SleepDetector
@@ -172,6 +173,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Which ring the History tab is showing; null for all of them. */
     private val ringFilter = MutableStateFlow<String?>(null)
     val selectedRing: StateFlow<String?> = ringFilter
+
+    /**
+     * Pomiary tętna z auto-pomiaru (co 2,5 min) w wybranym oknie, dla wybranego pierścienia.
+     *
+     * Epoki przychodzą z pierścienia dopiero przy synchronizacji, więc między syncami wykres
+     * tętna miałby dziurę od ostatniego synca do teraz. Te pomiary są w bazie telefonu, a więc
+     * mogą ją wypełnić.
+     */
+    val liveHr: StateFlow<List<LiveHrEntity>> = combine(window, ringFilter) { w, ring -> w to ring }
+        .flatMapLatest { (w, ring) -> repo.liveHrSince(System.currentTimeMillis() - w.seconds * 1000, ring) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun selectRing(address: String?) { ringFilter.value = address }
 
     /** History for the chosen ring, or for every ring. */
@@ -306,7 +319,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private fun nightsFor(ringId: String, rows: List<EpochEntity>): List<Night> {
+        // Tylko noce: drzemka w ciągu dnia nie jest „nocą" i nie liczy się do średniej snu.
         val periods = SleepDetector.detect(rows.map { SleepInput(it.counter, it.heartRate, it.motionSum) })
+            .filter { SleepDetector.isNight(it, settings.epochAnchor) }
         return periods.map { period ->
             val inside = rows.filter { it.counter in period.startCounter..period.endCounter }
             val hr = inside.mapNotNull { it.heartRate }

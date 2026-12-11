@@ -39,6 +39,8 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val selectedRing by vm.selectedRing.collectAsState()
     val states by vm.deviceStates.collectAsState()
     val summary by vm.summary.collectAsState()
+    // Pomiary tętna z auto-pomiaru dopełniają epoki tak samo jak na zakładce Tętno.
+    val liveHr by vm.liveHr.collectAsState()
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
@@ -96,7 +98,8 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             Column(Modifier.padding(16.dp)) {
                 Sparkline(
                     title = stringResource(R.string.history_chart_hr),
-                    points = rows.points(vm) { it.heartRate?.toFloat() },
+                    points = rows.points(vm) { it.heartRate?.toFloat() } +
+                        liveHr.map { Point(it.at / 1000, it.hr.toFloat(), source = it.ringId) },
                     unit = "bpm",
                     color = ChartColors.heartRate,
                 )

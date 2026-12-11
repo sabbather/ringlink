@@ -262,7 +262,8 @@ object Sparkline {
 
             canvas.drawText(labels.getOrNull(i) ?: "", x + tileW / 2, top + 38f, dayPaint)
             canvas.drawText(
-                String.format(Locale.US, "%.1f", h).replace('.', ','),
+                // Separator dziesiętny jak w języku telefonu (2,5 albo 2.5).
+                String.format(Locale.getDefault(), "%.1f", h),
                 x + tileW / 2, top + 112f, hourPaint,
             )
         }

@@ -142,9 +142,10 @@ object RingTileText {
             if (seen != null) {
                 if (heard(t, now)) add(seen + STALE_MS + 1_000) else add(maxOf(agoChanges(seen, now), now + AGO_STEP_MS))
             }
-            // Tętno ma podpis „N min temu" — musi się odświeżać co minutę, także gdy stoi.
+            // Wiek tętna („N min temu") rusza się co 5 min jak pozostałe podpisy czasu:
+            // przerysowywanie co minutę kosztowałoby binder i launcher, a nie zmienia obrazu.
             val hr = t.hrAt
-            if (hr != null) add(minOf(hr + 60_000L, now + 60_000L))
+            if (hr != null) add(maxOf(agoChanges(hr, now), now + AGO_STEP_MS))
             val caseSeen = t.caseSeenAt
             if (caseSeen != null && t.casePercent != null && !(heard(t, now) && t.docked)) {
                 add(maxOf(agoChanges(caseSeen, now), now + AGO_STEP_MS))

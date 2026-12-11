@@ -222,6 +222,9 @@ class RingRepository(private val dao: RingDao) {
     suspend fun knownRings() = dao.knownRings()
     suspend fun deviceStateRings() = dao.deviceStateRings()
     suspend fun deviceStatesSince(ringId: String, since: Long) = dao.deviceStatesSince(ringId, since)
+    /** Pomiary tętna z auto-pomiaru od czasu (ms); `ringId` = null dla wszystkich pierścieni. */
+    fun liveHrSince(since: Long, ringId: String?): Flow<List<LiveHrEntity>> =
+        if (ringId == null) dao.allLiveHrSinceFlow(since) else dao.liveHrSinceFlow(ringId, since)
     fun deviceStatesSinceFlow(since: Long): Flow<List<DeviceStateEntity>> = dao.deviceStatesSinceFlow(since)
     fun summarySince(counter: Long): Flow<Summary?> = dao.summarySince(counter)
 

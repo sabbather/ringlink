@@ -20,6 +20,7 @@ import io.github.ringlink.R
 import io.github.ringlink.data.EpochEntity
 import io.github.ringlink.data.Metric
 import io.github.ringlink.data.MetricBucket
+import io.github.ringlink.data.MetricPoint
 import io.github.ringlink.data.Metrics
 import java.time.Instant
 import java.time.ZoneId
@@ -39,8 +40,14 @@ fun MetricScreen(
     val window by vm.selectedWindow.collectAsState()
     val anchor = vm.epochAnchor()
     val zone = remember { ZoneId.systemDefault() }
-    val points = remember(rows, metric, anchor) {
-        if (metric == Metric.STRESS) Metrics.stressPoints(rows, anchor) else Metrics.points(rows, metric, anchor)
+    // Tętno: epoki + pomiary z auto-pomiaru (w bazie telefonu), bo epoki przychodzą dopiero
+    // przy synchronizacji — bez nich wykres ma dziurę od ostatniego synca do teraz.
+    val liveHr by vm.liveHr.collectAsState()
+    val points = remember(rows, metric, anchor, liveHr) {
+        val fromEpochs =
+            if (metric == Metric.STRESS) Metrics.stressPoints(rows, anchor) else Metrics.points(rows, metric, anchor)
+        if (metric != Metric.HR) fromEpochs
+        else (fromEpochs + liveHr.map { MetricPoint(it.at, it.hr.toFloat()) }).sortedBy { it.t }
     }
     val summary = remember(points) { Metrics.summary(points) }
 
