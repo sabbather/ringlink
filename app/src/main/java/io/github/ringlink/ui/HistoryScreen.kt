@@ -202,7 +202,7 @@ private fun SourcesCard(vm: MainViewModel) {
                         }
                     }
                     Text(
-                        stringResource(R.string.history_hours, ((totals[id] ?: 0L) / 3600).toString()),
+                        stringResource(R.string.history_hours, (totals[id] ?: 0L) / 3600),
                         Modifier.width(52.dp).padding(start = 8.dp),
                         style = MaterialTheme.typography.bodySmall,
                     )
