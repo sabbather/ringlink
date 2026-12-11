@@ -53,16 +53,20 @@ fun Sparkline(
     color: Color,
     modifier: Modifier = Modifier,
     gapSeconds: Long = 900,
+    /** Decimal places for the range line: ratios like 1.32× need them, steps do not. */
+    decimals: Int = 0,
 ) {
     Column(modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         val values = points.map { it.value }
+        fun figure(v: Float) =
+            if (decimals <= 0) v.toInt().toString() else "%.${decimals}f".format(v)
         val label = if (values.isEmpty()) {
             stringResource(R.string.chart_no_data)
         } else {
             stringResource(
                 R.string.chart_range_avg,
-                values.min().toInt().toString(), values.max().toInt().toString(), unit,
-                values.average().toInt().toString(),
+                figure(values.min()), figure(values.max()), unit,
+                figure(values.average().toFloat()),
             )
         }
         Text(title, style = MaterialTheme.typography.titleSmall)
@@ -137,6 +141,7 @@ object ChartColors {
     val battery = Color(0xFF455A64)
     val steps = Color(0xFF1E88E5)
     val goalMet = Color(0xFF43A047)
+    val load = Color(0xFFAD1457)
 
     /** One colour per ring, in a fixed order, for the coverage strip. */
     val rings = listOf(Color(0xFF3949AB), Color(0xFFF4511E), Color(0xFF00897B), Color(0xFF8E24AA))

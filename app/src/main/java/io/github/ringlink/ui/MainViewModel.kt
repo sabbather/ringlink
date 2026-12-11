@@ -32,6 +32,7 @@ import io.github.ringlink.data.RingDatabase
 import io.github.ringlink.data.RingRepository
 import io.github.ringlink.data.Settings
 import io.github.ringlink.data.DeviceStateEntity
+import io.github.ringlink.data.AutonomicLoad
 import io.github.ringlink.data.EpochEntity
 import io.github.ringlink.data.PendingCoffeeEntity
 import io.github.ringlink.data.LiveHrEntity
@@ -146,6 +147,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val history: StateFlow<List<EpochEntity>> = window
         .flatMapLatest { repo.epochsSince(cursorFor(it)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
+     * Epoki z 15 dni dla zakładki obciążenia: 14 dni normy plus bieżąca doba.
+     *
+     * Norma kończy się 12 h temu, więc bieżąca noc nie jest porównywana sama ze sobą — inaczej
+     * po kilku złych nocach mediana spadałaby razem z wynikiem.
+     */
+    val loadHistory: StateFlow<List<EpochEntity>> =
+        repo.epochsSince(
+            clock.cursorForNow(System.currentTimeMillis() / 1000) -
+                (AutonomicLoad.BASELINE_DAYS + 1) * 86_400L,
+        ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Pierścień, którego epoki są bazą obciążenia — ten sam, co w widżecie. */
+    fun primaryAddress(): String? = settings.primaryAddress
 
     /**
      * Live-descriptor history. Unlike epochs these carry phone wall-clock times, so they need no

@@ -4,7 +4,7 @@
     <string name="widget_chart_hr">Heart rate over the last hours</string>
     <string name="widget_chart_sleep">Sleep for the last three nights and today’s steps</string>
     <string name="widget_chart_hrv">Heart-rate variability over the last hours</string>
-    <string name="widget_chart_stress">Stress score over the last hours</string>
+    <string name="widget_chart_load">Autonomic load over the last hours</string>
     <string name="widget_chart_other">Steps or blood oxygen over the last hours</string>
     <string name="widget_chart_spo2">Blood oxygen over the last hours</string>
     <string name="widget_chart_rr">Breathing rate over the last hours</string>
@@ -15,6 +15,7 @@
     <string name="tab_heart_rate">Heart rate</string>
     <string name="tab_hrv">HRV</string>
     <string name="tab_spo2">SpO₂</string>
+    <string name="tab_load">Load</string>
     <string name="tab_sleep">Sleep</string>
     <string name="tab_steps">Steps</string>
     <string name="tab_history">History</string>

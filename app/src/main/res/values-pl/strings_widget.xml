@@ -20,7 +20,7 @@
     <string name="widget_hr_strip">HR %1$s–%2$s</string>
     <string name="widget_spo2_strip">SpO₂ %1$s–%2$s%%</string>
     <string name="widget_hrv_strip">HRV śr. %1$s ms · punkty: %2$s</string>
-    <string name="widget_stress_strip">Stres śr. %s</string>
+    <string name="widget_load_strip">obciążenie %s×</string>
 
     <!-- Kafelki szybkich ustawień -->
     <string name="tile_coffee">Kawa</string>

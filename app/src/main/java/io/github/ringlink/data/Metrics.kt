@@ -16,7 +16,6 @@ enum class Metric(val unit: String) {
     SPO2("%"),
     RR("/min"),
     MOTION(""),
-    STRESS(""),
 }
 
 /** Jedna wartość metryki o danym czasie. */
@@ -57,7 +56,6 @@ object Metrics {
         Metric.SPO2 -> e.spo2?.toFloat()
         Metric.RR -> e.respiratoryRate?.toFloat()
         Metric.MOTION -> e.motionSum.toFloat()
-        Metric.STRESS -> null // liczony osobno: potrzebuje median całego okna
     }
 
     fun points(
@@ -67,30 +65,6 @@ object Metrics {
     ): List<MetricPoint> = epochs.mapNotNull { e ->
         valueOf(e, metric)?.let { MetricPoint((e.counter + anchor) * 1000L, it) }
     }.sortedBy { it.t }
-
-    /** Stres: potrzebuje median własnego okna, więc liczymy po zebraniu epok. */
-    fun stressPoints(epochs: List<EpochEntity>, anchor: Long): List<MetricPoint> {
-        val hrs = epochs.mapNotNull { it.heartRate }
-        val hrv = epochs.mapNotNull { it.hrvRmssd }
-        if (hrs.isEmpty() || hrv.isEmpty()) return emptyList()
-        val hrMed = median(hrs.map { it.toFloat() })
-        val hrvMed = median(hrv.map { it.toFloat() })
-        return epochs.mapNotNull { e ->
-            val score = stressScore(e.heartRate, e.hrvRmssd, hrMed, hrvMed) ?: return@mapNotNull null
-            MetricPoint((e.counter + anchor) * 1000L, score.toFloat())
-        }.sortedBy { it.t }
-    }
-
-    /**
-     * Wskaźnik stresu 0–100 (proxy z HRV i tętna, nie pomiar producenta).
-     * HRV poniżej własnej mediany i tętno powyżej ⇒ wyżej.
-     */
-    fun stressScore(hr: Int?, rmssd: Int?, hrMedian: Float, rmssdMedian: Float): Int? {
-        if (rmssd == null || rmssdMedian <= 0f) return null
-        val hrv = ((rmssd - rmssdMedian) / (rmssdMedian * 0.25f)).coerceIn(-1f, 1f)
-        val hrc = hr?.let { ((it - hrMedian) / (hrMedian * 0.12f)).coerceIn(-1f, 1f) } ?: 0f
-        return (50f - 30f * hrv + 30f * hrc).coerceIn(0f, 100f).roundToInt()
-    }
 
     fun hourly(points: List<MetricPoint>, zone: ZoneId, hours: Int): List<MetricBucket> {
         val now = LocalDateTime.now(zone)

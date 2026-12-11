@@ -44,8 +44,7 @@ fun MetricScreen(
     // przy synchronizacji — bez nich wykres ma dziurę od ostatniego synca do teraz.
     val liveHr by vm.liveHr.collectAsState()
     val points = remember(rows, metric, anchor, liveHr) {
-        val fromEpochs =
-            if (metric == Metric.STRESS) Metrics.stressPoints(rows, anchor) else Metrics.points(rows, metric, anchor)
+        val fromEpochs = Metrics.points(rows, metric, anchor)
         if (metric != Metric.HR) fromEpochs
         else (fromEpochs + liveHr.map { MetricPoint(it.at, it.hr.toFloat()) }).sortedBy { it.t }
     }
@@ -175,7 +174,6 @@ internal fun Metric.nameRes(): Int = when (this) {
     Metric.SPO2 -> R.string.metric_name_spo2
     Metric.RR -> R.string.metric_name_rr
     Metric.MOTION -> R.string.metric_name_motion
-    Metric.STRESS -> R.string.metric_name_stress
 }
 
 @Composable
@@ -191,6 +189,5 @@ private fun colorFor(metric: Metric): Color = when (metric) {
     Metric.HRV -> ChartColors.hrv
     Metric.SPO2 -> ChartColors.spo2
     Metric.RR -> ChartColors.respiratory
-    Metric.STRESS -> Color(0xFFAD1457)
     Metric.MOTION -> Color(0xFF546E7A)
 }

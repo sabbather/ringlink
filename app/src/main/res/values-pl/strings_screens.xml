@@ -6,7 +6,18 @@
     <string name="metric_name_spo2">SpO₂</string>
     <string name="metric_name_rr">Oddechy</string>
     <string name="metric_name_motion">Ruch</string>
-    <string name="metric_name_stress">Stres</string>
+    <!-- Zakładka obciążenia: HRV w spoczynku względem własnej normy -->
+    <string name="load_title">Obciążenie autonomiczne (proxy)</string>
+    <string name="load_value">%s× Twojej normy</string>
+    <string name="load_last">ostatni spoczynek</string>
+    <string name="load_norm_note">1,00× to Twoja norma z 14 dni; więcej = większe obciążenie, mniej = niższe.</string>
+    <string name="load_hrv_line">HRV: %1$d ms · norma %2$d ms</string>
+    <string name="load_hr_line">Tętno: %1$d bpm · norma %2$d bpm</string>
+    <string name="load_chart_week">Przebieg — 7 dni</string>
+    <string name="load_no_data">Brak danych. Obciążenie liczymy tylko z HRV w spoczynku (zwykle w nocy) i dopiero gdy jest 14 dni normy.</string>
+    <string name="load_method_title">Jak to liczymy</string>
+    <string name="load_method">To proxy, nie pomiar stresu. Bierzemy medianę RMSSD (HRV) z 14 dni spoczynku, pomijając odczyty o niskiej pewności i te w ruchu; wynik to mediana podzielona przez HRV tej chwili. 1,00× = Twoja norma, 1,30× = HRV o 23 procent niższa. Tętno pokazujemy osobno — nie dodajemy go do wyniku, bo oba sygnały są sprzężone. Porównuj noce do nocy, nie do innych osób.</string>
+    <string name="load_samples">Odczyty na wykresie: %s</string>
     <string name="metric_summary_title">%s — podsumowanie</string>
     <string name="metric_no_data">Brak danych w tym oknie. Dane pojawią się po synchronizacji z pierścieniem.</string>
     <string name="metric_min">min</string>

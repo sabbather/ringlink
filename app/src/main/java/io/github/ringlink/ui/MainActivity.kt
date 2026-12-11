@@ -121,7 +121,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
     var tab by remember { mutableIntStateOf(0) }
     val tabs = listOf(
         R.string.tab_status, R.string.tab_heart_rate, R.string.tab_hrv, R.string.tab_spo2,
-        R.string.tab_sleep, R.string.tab_steps, R.string.tab_history,
+        R.string.tab_load, R.string.tab_sleep, R.string.tab_steps, R.string.tab_history,
     )
 
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }) { padding ->
@@ -150,9 +150,10 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     1 -> { MetricScreen(vm, Metric.HR); return@Column }
                     2 -> { MetricScreen(vm, Metric.HRV); return@Column }
                     3 -> { MetricScreen(vm, Metric.SPO2); return@Column }
-                    4 -> { SleepScreen(vm); return@Column }
-                    5 -> { StepsScreen(vm); return@Column }
-                    6 -> { HistoryScreen(vm); return@Column }
+                    4 -> { LoadScreen(vm); return@Column }
+                    5 -> { SleepScreen(vm); return@Column }
+                    6 -> { StepsScreen(vm); return@Column }
+                    7 -> { HistoryScreen(vm); return@Column }
                 }
 
                 TodayCard(vm)

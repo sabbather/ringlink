@@ -6,7 +6,18 @@
     <string name="metric_name_spo2">SpO₂</string>
     <string name="metric_name_rr">Respiratory rate</string>
     <string name="metric_name_motion">Motion</string>
-    <string name="metric_name_stress">Stress</string>
+    <!-- Load tab: resting HRV against the wearer's own norm -->
+    <string name="load_title">Autonomic load (proxy)</string>
+    <string name="load_value">%s× your norm</string>
+    <string name="load_last">last rest</string>
+    <string name="load_norm_note">1.00× is your own 14-day norm; higher means more load, lower means less.</string>
+    <string name="load_hrv_line">HRV: %1$d ms · norm %2$d ms</string>
+    <string name="load_hr_line">Heart rate: %1$d bpm · norm %2$d bpm</string>
+    <string name="load_chart_week">Trend — 7 days</string>
+    <string name="load_no_data">No data. Load is computed only from resting HRV (usually at night), and only once 14 days of a norm exist.</string>
+    <string name="load_method_title">How it is computed</string>
+    <string name="load_method">This is a proxy, not a stress measurement. We take the median RMSSD (HRV) of 14 days of rest, skipping low-confidence readings and readings during movement; the result is that median divided by the current HRV. 1.00× is your norm, 1.30× means HRV 23 percent lower. Heart rate is shown separately — it is not added to the result, because both signals are coupled. Compare night to night, not to other people.</string>
+    <string name="load_samples">Readings on the chart: %s</string>
     <string name="metric_summary_title">%s — summary</string>
     <string name="metric_no_data">No data in this window. Data appears after a sync with the ring.</string>
     <string name="metric_min">min</string>

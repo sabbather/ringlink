@@ -24,7 +24,9 @@ import io.github.ringlink.ble.RingService
 import io.github.ringlink.health.SleepDetector
 import io.github.ringlink.health.SleepInput
 import io.github.ringlink.protocol.LiveMode
+import io.github.ringlink.data.AutonomicLoad
 import io.github.ringlink.data.EpochEntity
+import io.github.ringlink.data.LoadEpoch
 import io.github.ringlink.data.RingDao
 import io.github.ringlink.data.RingDatabase
 import io.github.ringlink.data.Settings
@@ -98,7 +100,7 @@ class RingStatusWidget : AppWidgetProvider() {
             "hr" to 104,
             "spo2" to 98,
             "hrv" to 98,
-            "stress" to 98,
+            "load" to 98,
             "steps" to 92,
         )
 
@@ -140,7 +142,8 @@ class RingStatusWidget : AppWidgetProvider() {
             val hr: List<ComboChart.Point>,
             val spo2: List<ComboChart.Point>,
             val hrv: List<ComboChart.Point>,
-            val stress: List<ComboChart.Point>,
+            /** Obciążenie: mediana Twojej HRV / HRV tej epoki; 1,0 = Twoja norma. */
+            val load: List<ComboChart.Point>,
             val nights: List<ComboChart.Night>,
             val sleepLabels: List<String>,
             val sleepHours: List<Float>,
@@ -401,12 +404,20 @@ class RingStatusWidget : AppWidgetProvider() {
             val spo2Raw = epochs.mapNotNull { e -> e.spo2?.let { ts(e) to it.toFloat() } }
             val hrvDots = epochs.mapNotNull { e -> e.hrvRmssd?.let { ComboChart.Point(ts(e), it.toFloat()) } }
 
-            val hrMed = Stress.median(epochs.mapNotNull { it.heartRate })
-            val hrvMed = Stress.median(epochs.mapNotNull { it.hrvRmssd })
-            val stressDots = epochs.mapNotNull { e ->
-                Stress.score(e.heartRate, e.hrvRmssd, hrMed, hrvMed)
-                    ?.let { ComboChart.Point(ts(e), it.toFloat()) }
-            }
+            // Baza obciążenia: 14 dni spoczynku kończące się 12 h temu, żeby bieżąca noc nie
+            // była porównywana sama ze sobą. Bez wystarczającej bazy pasek się nie pojawia.
+            val baselineFrom = now - AutonomicLoad.BASELINE_DAYS * 86_400_000L
+            val baselineTo = now - AutonomicLoad.BASELINE_END_HOURS * 3_600_000L
+            fun loadEpoch(e: EpochEntity) =
+                LoadEpoch(ts(e), e.heartRate, e.hrvRmssd, e.confidence, e.motionSum)
+            val baselineEpochs = dao.epochsForRingSince(primary, baselineFrom / 1000 - settings.epochAnchor)
+                .filter { ts(it) in baselineFrom until baselineTo }
+                .map { loadEpoch(it) }
+            val baseline = AutonomicLoad.baseline(baselineEpochs)
+            val loadDots = baseline?.let { b ->
+                AutonomicLoad.samples(epochs.map { loadEpoch(it) }, b)
+                    .map { ComboChart.Point(it.at, it.load.toFloat()) }
+            } ?: emptyList()
 
             val hr = bucket(hrRaw, BUCKET_MS)
             val spo2 = bucket(spo2Raw, BUCKET_MS)
@@ -416,7 +427,7 @@ class RingStatusWidget : AppWidgetProvider() {
             if (epochs.isEmpty() && live.isEmpty() && week.hours.isEmpty() && stepsToday == null) return null
             return Charts(
                 from = from, to = now,
-                hr = hr, spo2 = spo2, hrv = hrvDots, stress = stressDots,
+                hr = hr, spo2 = spo2, hrv = hrvDots, load = loadDots,
                 nights = week.nights,
                 sleepLabels = week.labels, sleepHours = week.hours,
                 sleepAverageHours = week.averageHours,
@@ -583,9 +594,13 @@ class RingStatusWidget : AppWidgetProvider() {
                 ),
                 context.getColor(R.color.chart_hrv), ComboChart.Mode.DOTS, charts.hrv,
             )
-            if (charts.stress.size >= 2) strips += ComboChart.Strip(
-                context.getString(R.string.widget_stress_strip, charts.stress.map { it.v }.average().toInt().toString()),
-                context.getColor(R.color.chart_stress), ComboChart.Mode.DOTS, charts.stress,
+            // Bez HRV w oknie nie ma czego liczyć — pasek znika zamiast pokazywać zero.
+            if (charts.load.size >= 2) strips += ComboChart.Strip(
+                context.getString(
+                    R.string.widget_load_strip,
+                    String.format(Locale.getDefault(), "%.2f", charts.load.map { it.v }.average()),
+                ),
+                context.getColor(R.color.chart_load), ComboChart.Mode.DOTS, charts.load,
             )
 
             val combo = if (heightPx > 0) {
