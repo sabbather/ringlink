@@ -67,6 +67,25 @@ export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64   # dostosuj do stacji
 Gotowy plik: `app/build/outputs/apk/release/app-release.apk`.
 Testy powinny przejść w całości — build release'owy ich nie uruchamia.
 
+## 4b. Windows (PowerShell)
+
+Komendy w tej instrukcji są z basha. Na Windowsie różnią się trzy rzeczy: zmienne
+środowiskowe, placeholdery i brak `grep`.
+
+```powershell
+cd C:\Users\<user>\ringlink
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"   # albo własny JDK 17–21
+.\gradlew.bat :app:testDebugUnitTest :app:assembleRelease
+```
+
+- `VAR=wartość polecenie` to składnia basha. W PowerShell najpierw `$env:JAVA_HOME = "..."`,
+  potem osobne polecenie; sprawdź `java -version`. Android Studio ma JDK w podkatalogu `jbr`.
+- `<serial>` to **placeholder**, nie dosłowny tekst: wstaw numer z `adb devices -l`
+  (np. `100.66.17.125:5555`) albo pomiń `-s`, gdy podłączony jest jeden telefon.
+- `grep` nie istnieje w PowerShellu: `adb ... | Select-String lastUpdateTime`.
+- W `keystore.properties` ścieżkę zapisz z ukośnikami w prawo (`C:/Users/.../release.keystore`),
+  bo w plikach `.properties` pojedynczy `\` jest znakiem ucieczki.
+
 ## 5. Podłączenie telefonu
 
 **USB (najprostsze):** Opcje programisty → Debugowanie USB → zaakceptuj klucz RSA na telefonie.
