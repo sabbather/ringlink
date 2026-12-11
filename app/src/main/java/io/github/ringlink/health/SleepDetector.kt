@@ -49,8 +49,14 @@ object SleepDetector {
 
     private const val EPOCH_SECONDS = 150L
 
-    /** Brief stirrings do not end a night. */
-    private const val MERGE_GAP_SECONDS = 30 * 60L
+    /**
+     * Brief stirrings do not end a night; a longer wake stretch does.
+     *
+     * Przy 30 min wieczorny odpoczynek (19:14–22:47) sklejał się z nocą i kafelek pokazywał
+     * 11,5 h zamiast 7. Najdłuższa przerwa w prawdziwej nocy w naszych danych miała 34 min,
+     * więc 40 min zostawia noce w całości, a rozdziela odpoczynek od snu.
+     */
+    private const val MERGE_GAP_SECONDS = 40 * 60L
 
     /**
      * Shorter than this is not reported.
@@ -95,13 +101,16 @@ object SleepDetector {
         var start: Long? = null
         var last = 0L
         for ((counter, sleeping) in asleep) {
-            if (sleeping) {
-                if (start == null) start = counter
-                last = counter
-            } else if (start != null && counter - last > MERGE_GAP_SECONDS) {
+            if (!sleeping) continue
+            if (start == null) {
+                start = counter
+            } else if (counter - last > MERGE_GAP_SECONDS) {
+                // Sen wraca po dłuższej przerwie: to nowa sesja, nie ciąg dalszy poprzedniej.
+                // Sprawdzamy przy zaśnięciu, bo przerwa mogła wypaść w epoce bez tętna.
                 runs += SleepPeriod(start, last + EPOCH_SECONDS)
-                start = null
+                start = counter
             }
+            last = counter
         }
         start?.let { runs += SleepPeriod(it, last + EPOCH_SECONDS) }
 
@@ -156,13 +165,20 @@ object SleepDetector {
      */
     fun isNight(period: SleepPeriod, anchorSeconds: Long): Boolean {
         if (period.seconds < MIN_NIGHT_SECONDS) return false
-        val start = Instant.ofEpochSecond(period.startCounter + anchorSeconds).atZone(ZoneId.systemDefault())
-        // Minuty doby przesunięte tak, by okno nocne zaczynało się od zera.
-        val shifted = (start.hour * 60 + start.minute - NIGHT_FROM_HOUR * 60).mod(MINUTES_PER_DAY)
-        val nightSpan = (NIGHT_TO_HOUR - NIGHT_FROM_HOUR + 24) * 60
-        // Sesja nie jest nocą tylko wtedy, gdy w całości mieści się w godzinach dnia
-        // (od końca okna nocnego do jego początku) i nie zawija się przez północ.
-        return !(shifted >= nightSpan && shifted + period.seconds / 60 <= MINUTES_PER_DAY)
+        // Środek sesji musi wypaść w oknie nocnym. Sama długość i „zachodzenie" na 22–8 nie
+        // wystarczą: wieczorny odpoczynek 19:14–22:47 ma ponad 3 h i dotyka 22:00, a nocą nie jest.
+        val middle = Instant.ofEpochSecond(
+            period.startCounter + anchorSeconds + period.seconds / 2,
+        ).atZone(ZoneId.systemDefault())
+        return isNightMinute(middle.hour * 60 + middle.minute)
+    }
+
+    /** Czy minuta doby [minute] (0..1439) leży w oknie nocnym [NIGHT_FROM_HOUR]–[NIGHT_TO_HOUR]. */
+    private fun isNightMinute(minute: Int): Boolean {
+        val from = NIGHT_FROM_HOUR * 60
+        val to = NIGHT_TO_HOUR * 60
+        // Okno przechodzi przez północ, więc porównanie jest dwuczęściowe.
+        return if (from <= to) minute in from until to else minute >= from || minute < to
     }
 
     /**

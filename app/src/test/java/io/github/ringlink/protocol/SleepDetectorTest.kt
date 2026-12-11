@@ -65,6 +65,23 @@ class SleepDetectorTest {
     @Test fun `too little data yields nothing rather than a guess`() {
         assertTrue(SleepDetector.detect(epochs(Triple(5, 70, 5))).isEmpty())
     }
+
+    /** Wieczorny odpoczynek i noc przedziela dłuższa przerwa — to dwie sesje, nie 11 godzin snu. */
+    @Test fun `an evening rest is not glued to the night`() {
+        val eveningAndNight = epochs(
+            Triple(40, 90, 120),   // wieczór: rusza się
+            Triple(53, 72, 5),     // odpoczynek na kanapie: bezruch, tętno w dół (2,2 h)
+            Triple(17, 75, 160),   // przerwa: wstaje, rusza się (42 min)
+            Triple(110, 55, 5),    // noc: bezruch, tętno wyraźnie niżej
+            Triple(40, 100, 250),  // ranek
+        )
+        val periods = SleepDetector.detect(eveningAndNight)
+        assertEquals(2, periods.size)
+        // Noc liczona od ponownego zaśnięcia, bez wieczornego odpoczynku.
+        val night = periods.last()
+        val hours = night.seconds / 3600.0
+        assertTrue("expected roughly 4.6 h of night, got $hours h", hours in 4.2..5.0)
+    }
 }
 
 /**
@@ -116,6 +133,13 @@ class SleepDetectorPerformanceTest {
 
     @Test fun `a short evening doze is not a night`() {
         assertFalse(SleepDetector.isNight(session(19, 14, 171), midnight))
+    }
+
+    @Test fun `an evening rest that touches the night is still not a night`() {
+        // 19:14–22:47 ma ponad 3 h, ale jej środek wypada przed 22:00.
+        assertFalse(SleepDetector.isNight(session(19, 14, 213), midnight))
+        // Późny wieczór z połową snu po północy to już noc.
+        assertTrue(SleepDetector.isNight(session(20, 0, 240), midnight))
     }
 
     @Test fun `a night across midnight is a night`() {
