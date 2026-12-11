@@ -716,13 +716,16 @@ class RingService : Service() {
                 val now = System.currentTimeMillis()
                 if (now - lastAutoHrAt < s.autoHrSeconds * 1000L) continue
 
-                // Tylko pierścień realnie na palcu: zimna skóra (< 30 °C) = leży na biurku,
-                // a pomiar i tak wróci „no reading" — nie ma sensu zajmować linku co 2,5 min.
+                // Tylko pierścień realnie na palcu. Założenie ocenia WearRules (temperatura,
+                // ruch, otoczenie), a nie próg 30 °C: ten dotyczy zapisu temperatury skóry,
+                // a chłodna dłoń nadal mierzy — sprawdzone na 25,4 °C.
                 val worn = s.rings.firstOrNull { ring ->
                     val st = state.value.ringOrNull(ring.address)
-                    clientFor(ring.address).isConnected &&
-                        st?.onCharger != true &&
-                        (st?.skinTemp ?: 0.0) >= 30.0
+                    AutoHrRules.eligible(
+                        connected = clientFor(ring.address).isConnected,
+                        onCharger = st?.onCharger == true,
+                        worn = st?.worn == true,
+                    )
                 } ?: continue
                 if (!clientFor(worn.address).isConnected) continue
 
