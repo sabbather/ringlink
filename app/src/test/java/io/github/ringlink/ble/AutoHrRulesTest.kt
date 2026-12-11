@@ -1,28 +1,33 @@
 package io.github.ringlink.ble
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Tło „Mierz w tle" ma działać na chłodnym palcu. Warunek temperatury 30 °C blokował każdy
- * pomiar, bo pierścień na palcu raportuje ~25 °C.
+ * Tło „Mierz w tle" ma działać także wtedy, gdy etykieta założenia zgasła po kwadransie na
+ * chłodnej dłoni. Udany pomiar sam potwierdza palec, więc etykieta nie może blokować próby.
  */
 class AutoHrRulesTest {
 
-    @Test fun `a worn ring measures even when the finger is cool`() {
-        assertTrue(AutoHrRules.eligible(connected = true, onCharger = false, worn = true))
-    }
-
-    @Test fun `a ring off the finger is skipped`() {
-        assertFalse(AutoHrRules.eligible(connected = true, onCharger = false, worn = false))
+    @Test fun `a connected ring off its charger may be measured`() {
+        assertTrue(AutoHrRules.eligible(connected = true, onCharger = false))
     }
 
     @Test fun `a charging ring is skipped`() {
-        assertFalse(AutoHrRules.eligible(connected = true, onCharger = true, worn = true))
+        assertFalse(AutoHrRules.eligible(connected = true, onCharger = true))
     }
 
     @Test fun `a disconnected ring is skipped`() {
-        assertFalse(AutoHrRules.eligible(connected = false, onCharger = false, worn = true))
+        assertFalse(AutoHrRules.eligible(connected = false, onCharger = false))
+    }
+
+    @Test fun `the ring that looks worn is measured first`() {
+        val candidates = listOf("A", "B")
+        assertEquals("B", AutoHrRules.preferred(candidates) { it == "B" })
+        assertEquals("A", AutoHrRules.preferred(candidates) { false })
+        assertNull(AutoHrRules.preferred(emptyList<String>()) { true })
     }
 }

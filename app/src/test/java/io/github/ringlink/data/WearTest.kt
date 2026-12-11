@@ -63,6 +63,14 @@ class WearTest {
         assertFalse(t.update(180_000, WearEvidence.UNSURE))
     }
 
+    /** Udany pomiar pulsu to dowód palca: po wygaśnięciu etykiety przywraca ją od razu. */
+    @Test fun `a measured pulse brings a lapsed ring back as worn`() {
+        val t = WearTracker()
+        assertTrue(t.update(0, WearEvidence.WORN))
+        assertFalse(t.update(20 * 60_000L, WearEvidence.UNSURE))
+        assertTrue(t.update(21 * 60_000L, WearEvidence.WORN))
+    }
+
     /** A hot day outside, a cool office inside: the docked ring knows better than the forecast. */
     @Test fun `a measured room outranks the weather`() {
         assertEquals(WearEvidence.WORN, ev(32.0, ambient = Ambient(roomC = 23.0, outdoorC = 33.0)))

@@ -88,6 +88,8 @@ class RingService : Service() {
     private var watchdogJob: Job? = null
     private var autoHrJob: Job? = null
     @Volatile private var lastAutoHrAt = 0L
+    /** Po nieudanej próbie (pierścień poza palcem) kolejna dopiero po pauzie — oszczędza baterię. */
+    @Volatile private var autoHrPausedUntil = 0L
     private var liveJob: Job? = null
     @Volatile private var liveActive = false
     /** The ring a sync session is running on, if any. */
@@ -715,24 +717,29 @@ class RingService : Service() {
                 if (measuring.isLocked || syncing.isLocked) continue
                 val now = System.currentTimeMillis()
                 if (now - lastAutoHrAt < s.autoHrSeconds * 1000L) continue
+                if (now < autoHrPausedUntil) continue
 
-                // Tylko pierścień realnie na palcu. Założenie ocenia WearRules (temperatura,
-                // ruch, otoczenie), a nie próg 30 °C: ten dotyczy zapisu temperatury skóry,
-                // a chłodna dłoń nadal mierzy — sprawdzone na 25,4 °C.
-                val worn = s.rings.firstOrNull { ring ->
+                // Etykieta „worn" nie jest warunkiem: po kwadransie na chłodnej dłoni gaśnie,
+                // a wtedy pomiar jest właśnie potrzebny. Udany odczyt potwierdza palec i ją
+                // przywraca, nieudany kończy się pauzą w [AUTO_HR_MISS_BACKOFF_MS].
+                val candidates = s.rings.filter { ring ->
                     val st = state.value.ringOrNull(ring.address)
                     AutoHrRules.eligible(
                         connected = clientFor(ring.address).isConnected,
                         onCharger = st?.onCharger == true,
-                        worn = st?.worn == true,
                     )
+                }
+                val target = AutoHrRules.preferred(candidates) { ring ->
+                    state.value.ringOrNull(ring.address)?.worn == true
                 } ?: continue
-                if (!clientFor(worn.address).isConnected) continue
 
                 lastAutoHrAt = now
-                L.d("auto HR: ${worn.address}")
-                runCatching { measureNow(LiveMode.HEART_RATE) }
+                L.d("auto HR: ${target.address}")
+                val result = runCatching { measureNow(LiveMode.HEART_RATE, background = true) }
                     .onFailure { L.e("auto HR failed", it) }
+                    .getOrNull()
+                autoHrPausedUntil =
+                    if (result == null) System.currentTimeMillis() + AUTO_HR_MISS_BACKOFF_MS else 0L
                 RingStatusWidget.request(this@RingService)
             }
         }
@@ -1045,21 +1052,25 @@ class RingService : Service() {
      * Take a reading right now, the way the vendor app's "measure" button does.
      *
      * The measurement owns the link while it runs — one consumer per frame channel — so the idle
-     * loop is stopped first and restarted afterwards, exactly as a sync does. Only a worn ring is
-     * measured: a ring in its charger has no finger against the sensor and would report nothing.
+     * loop is stopped first and restarted afterwards, exactly as a sync does. A reading is also
+     * proof of a finger, so a successful one refreshes the wear state.
      */
-    suspend fun measureNow(mode: LiveMode, durationSeconds: Int = LiveMeasurement.DEFAULT_DURATION_SECONDS) {
+    suspend fun measureNow(
+        mode: LiveMode,
+        durationSeconds: Int = LiveMeasurement.DEFAULT_DURATION_SECONDS,
+        background: Boolean = false,
+    ): Int? {
         val ring = settings.rings.firstOrNull { r ->
             clientFor(r.address).isConnected && state.value.ringOrNull(r.address)?.onCharger != true
         } ?: settings.rings.firstOrNull { clientFor(it.address).isConnected }
 
         if (ring == null) {
             state.value = state.value.copy(measuring = null, status = getString(R.string.service_no_ring))
-            return
+            return null
         }
         if (!measuring.tryLock()) {
             L.d("measurement already running")
-            return
+            return null
         }
         try {
             // A wake or sync has the link; two conversations on one channel would ruin both.
@@ -1068,7 +1079,7 @@ class RingService : Service() {
                 val free = withTimeoutOrNull(MEASURE_WAIT_MS) { syncing.withLock { true } }
                 if (free != true) {
                     state.value = state.value.copy(status = getString(R.string.service_sync_in_progress))
-                    return
+                    return null
                 }
             }
             val client = clientFor(ring.address)
@@ -1091,6 +1102,11 @@ class RingService : Service() {
                 RingStatusWidget.request(this@RingService)
             }
 
+            if (result != null) {
+                // Kontakt potwierdzony pomiarem, choć temperatura mogła mówić „stół".
+                repo.noteWorn(ring.address)
+                updateRing(ring.address) { it.copy(worn = true) }
+            }
             if (result != null && mode == LiveMode.HEART_RATE) {
                 val at = System.currentTimeMillis()
                 runCatching {
@@ -1115,7 +1131,11 @@ class RingService : Service() {
                     getString(R.string.service_no_reading)
                 },
             )
+            // Pomiar w tle nie jest komunikatem: linia stanu należy do łącza, a odczyt trafia
+            // do serii tętna. Nieudany znaczy tylko, że dłoń się ruszała — nie „Brak odczytu”.
+            if (background) updateConnectionStatus()
             L.i("live ${mode.name} result=$result")
+            return result
         } finally {
             measuring.unlock()
             startIdleLoop(ring.address)
@@ -1405,6 +1425,8 @@ class RingService : Service() {
         private const val WATCHDOG_INTERVAL_MS = 45_000L
         /** Jak często pętla auto-pomiaru sprawdza, czy już czas (sam pomiar co N minut). */
         private const val AUTO_HR_TICK_MS = 60_000L
+        /** Po nieudanej próbie następna dopiero za tyle — pierścień leży wtedy poza palcem. */
+        private const val AUTO_HR_MISS_BACKOFF_MS = 5 * 60_000L
         /** Tryb live: długość jednej sesji pomiarowej i przerwa między nimi. */
         private const val LIVE_CHUNK_SECONDS = 30
         private const val LIVE_GAP_MS = 5_000L

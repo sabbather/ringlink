@@ -54,6 +54,20 @@ class RingRepository(private val dao: RingDao) {
     fun isWorn(ringId: String): Boolean = synchronized(wear) { wear[ringId]?.isWorn ?: false }
 
     /**
+     * Zmierzony puls to dowód palca — nawet gdy temperatura wątpi.
+     *
+     * Pierścień nie raportuje kontaktu, a w chłodnej dłoni 28 °C przez ponad kwadrans wygląda
+     * jak stół. Udany pomiar PPG rozstrzyga to lepiej niż termometr: odświeża „worn" i świeże
+     * dowody używane przy wyborze pierścienia do wibracji.
+     */
+    fun noteWorn(ringId: String, at: Long = System.currentTimeMillis()) {
+        synchronized(wear) {
+            wear.getOrPut(ringId) { WearTracker() }.update(at, WearEvidence.WORN)
+            freshWornAt[ringId] = at
+        }
+    }
+
+    /**
      * Whether the ring is on a finger by what it says right now, not by a state held over.
      *
      * The held state is right for a label, wrong for choosing which ring to buzz: just taken off
