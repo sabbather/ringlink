@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Backup and restore jobs: what they say on the Backups card -->
+    <string name="job_backing_up">Backing up…</string>
+    <string name="job_backed_up">Backed up %1$s epochs and %2$s readings.</string>
+    <string name="job_backing_up_folder">Backing up to the folder…</string>
+    <string name="job_backed_up_folder">Backed up to the folder.</string>
+    <string name="job_failed">Failed: %s</string>
+    <string name="job_cannot_open_for_write">Could not open the file for writing.</string>
+    <string name="job_checking">Checking the backup…</string>
+    <string name="job_cannot_open">Could not open the file.</string>
+    <string name="job_backup_checked">Backup checked.</string>
+    <string name="job_cannot_restore">This backup cannot be restored.</string>
+    <string name="job_restoring">Restoring… keep RingLink open until this finishes.</string>
+    <string name="job_restored">Restored: %1$s epochs and %2$s readings added</string>
+    <string name="job_restored_nothing"> — everything was already here</string>
+    <string name="job_settings_restored"> Settings restored.</string>
+    <plurals name="job_rings_added">
+        <item quantity="one"> %d ring added.</item>
+        <item quantity="other"> %d rings added.</item>
+    </plurals>
+    <string name="job_restore_interrupted">A restore did not finish — the app was closed while it ran. Restoring is safe to repeat: pick the same backup again.</string>
+
+    <!-- Automatic backups -->
+    <string name="ab_create_failed">Could not create a file in the backup folder.</string>
+    <string name="ab_create_backup_failed">Could not create the backup file.</string>
+    <string name="ab_copy_mismatch">The copy in the backup folder does not match the backup.</string>
+    <string name="ab_open_failed">Could not open the backup file for writing.</string>
+    <string name="ab_self_check_failed">The backup failed its own check: %s</string>
+    <string name="ab_unreachable">The backup folder can no longer be reached — choose it again.</string>
+    <string name="ab_ok_rows">OK · %s rows</string>
+    <string name="ab_channel">Backups</string>
+    <string name="ab_failed_title">Automatic backup failed</string>
+    <string name="ab_unknown_error">Unknown error</string>
+
+    <!-- Check-in alarm -->
+    <string name="ci_channel">Health alarm</string>
+    <string name="ci_channel_desc">Alerts that must reach you even when the phone is silenced</string>
+    <string name="ci_check_in_title">Check in</string>
+    <string name="ci_check_in_body">Open RingLink and confirm you are alright.</string>
+    <string name="ci_check_in_day"> Day %s since the bite.</string>
+    <string name="ci_no_answer_title">No answer for %s minutes</string>
+    <string name="ci_no_answer_body">The last check-in went unanswered. If you are reading this and feel unwell — confused, feverish, a stiff neck — call for help now.</string>
+    <string name="ci_test_title">Test alarm</string>
+    <string name="ci_test_body">This is what a real alert will look and sound like.</string>
+</resources>

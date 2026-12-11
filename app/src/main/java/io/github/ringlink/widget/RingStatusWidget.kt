@@ -186,22 +186,23 @@ class RingStatusWidget : AppWidgetProvider() {
             val now = System.currentTimeMillis()
             val settings = Settings(context)
             val running = RingService.instance != null
+            val words = RingTileWords.from(context.resources)
             val tiles = tiles(context, settings, running)
             val low = settings.lowBatteryPercent
             val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             val asOf = tiles.mapNotNull { it.lastSeenAt }.maxOrNull()
             val title = context.getString(R.string.app_name) +
                 (asOf?.let { " · " + DateFormat.getTimeFormat(context).format(Date(it)) } ?: "")
-            val words = listOf("running=$running", "night=$night", title) + tiles.map { t ->
-                listOf(t.name, RingTileText.battery(t), RingTileText.status(t, now), RingTileText.case(t, now), RingTileText.tone(t, low, now))
+            val drawn = listOf("running=$running", "night=$night", title) + tiles.map { t ->
+                listOf(t.name, RingTileText.battery(t), RingTileText.status(t, now, words), RingTileText.case(t, now, words), RingTileText.tone(t, low, now))
                     .joinToString("|")
             }
-            if (force || words != lastDrawn) {
+            if (force || drawn != lastDrawn) {
                 manager.updateAppWidget(
                     ids,
-                    views(context, tiles, low, now, running, title, charts(context, settings, now)),
+                    views(context, tiles, low, now, running, title, charts(context, settings, now), words),
                 )
-                lastDrawn = words
+                lastDrawn = drawn
                 lastDrawnAt = now
             }
             RingTileText.nextChange(tiles, now)
@@ -247,26 +248,44 @@ class RingStatusWidget : AppWidgetProvider() {
             }
         }
 
-        private fun views(context: Context, tiles: List<RingTile>, low: Int, now: Long, running: Boolean, title: String, charts: Charts?): RemoteViews {
-            val full = fullViews(context, tiles, low, now, running, title, charts)
+        private fun views(
+            context: Context,
+            tiles: List<RingTile>,
+            low: Int,
+            now: Long,
+            running: Boolean,
+            title: String,
+            charts: Charts?,
+            words: RingTileWords,
+        ): RemoteViews {
+            val full = fullViews(context, tiles, low, now, running, title, charts, words)
             if (Build.VERSION.SDK_INT < 31) return full
             // The launcher picks the larger layout that fits the widget's size.
             val rows = tiles.size.coerceAtLeast(1)
             return RemoteViews(
                 mapOf(
-                    SizeF(120f, 24f + 20f * rows) to compactViews(context, tiles, low, now, running),
+                    SizeF(120f, 24f + 20f * rows) to compactViews(context, tiles, low, now, running, words),
                     SizeF(160f, 40f + 46f * rows) to full,
                 ),
             )
         }
 
-        private fun fullViews(context: Context, tiles: List<RingTile>, low: Int, now: Long, running: Boolean, title: String, charts: Charts?): RemoteViews {
+        private fun fullViews(
+            context: Context,
+            tiles: List<RingTile>,
+            low: Int,
+            now: Long,
+            running: Boolean,
+            title: String,
+            charts: Charts?,
+            words: RingTileWords,
+        ): RemoteViews {
             val v = RemoteViews(context.packageName, R.layout.widget_ring_status)
-            v.setTextViewText(R.id.widget_title, if (running) title else NOT_RUNNING)
+            v.setTextViewText(R.id.widget_title, if (running) title else context.getString(R.string.widget_not_running))
             v.setOnClickPendingIntent(R.id.widget_refresh, refresh(context))
             setColor(context, v, R.id.widget_title, if (running) R.color.widget_dim else R.color.widget_low)
             v.setViewVisibility(R.id.widget_empty, if (tiles.isEmpty()) View.VISIBLE else View.GONE)
-            v.setTextViewText(R.id.widget_empty, NO_RING)
+            v.setTextViewText(R.id.widget_empty, context.getString(R.string.widget_no_ring))
             ROWS.forEachIndexed { i, row ->
                 val t = tiles.getOrNull(i)
                 if (t == null) {
@@ -277,10 +296,10 @@ class RingStatusWidget : AppWidgetProvider() {
                 v.setTextViewText(row.name, t.name)
                 v.setTextViewText(row.battery, RingTileText.battery(t))
                 setColor(context, v, row.battery, toneColor(RingTileText.tone(t, low, now)))
-                val status = RingTileText.status(t, now)
-                val hr = RingTileText.hr(t, now)
+                val status = RingTileText.status(t, now, words)
+                val hr = RingTileText.hr(t, now, words)
                 v.setTextViewText(row.status, if (hr == null) status else "$status · $hr")
-                val case = RingTileText.case(t, now)
+                val case = RingTileText.case(t, now, words)
                 v.setViewVisibility(row.case, if (case == null) View.GONE else View.VISIBLE)
                 v.setTextViewText(row.case, case ?: "")
             }
@@ -401,9 +420,12 @@ class RingStatusWidget : AppWidgetProvider() {
                 val target = Settings(context).sleepTargetMinutes / 60.0
                 val avg = charts.sleepHours.average()
                 val deficit = (target - avg).coerceAtLeast(0.0)
-                val title = "Sen: śr. " + one(avg) + " h · " +
-                    (if (deficit > 0.05) "deficyt " + one(deficit) + " h"
-                    else "cel osiągnięty") + " (cel ${target.toInt()} h)"
+                // Tytuł w dwóch wariantach: deficyt albo cel osiągnięty — w języku telefonu.
+                val title = if (deficit > 0.05) {
+                    context.getString(R.string.widget_sleep_title_deficit, one(avg), one(deficit), target.toInt().toString())
+                } else {
+                    context.getString(R.string.widget_sleep_title_met, one(avg), target.toInt().toString())
+                }
                 v.setImageViewBitmap(
                     R.id.chart_sleep,
                     Sparkline.renderSleepTiles(
@@ -430,20 +452,32 @@ class RingStatusWidget : AppWidgetProvider() {
 
             val strips = ArrayList<ComboChart.Strip>()
             if (charts.hr.size >= 2) strips += ComboChart.Strip(
-                "HR ${charts.hr.minOf { it.lo ?: it.v }.toInt()}–${charts.hr.maxOf { it.hi ?: it.v }.toInt()}" +
-                    " · ${charts.coverage} epok",
+                context.getString(
+                    R.string.widget_hr_strip,
+                    charts.hr.minOf { it.lo ?: it.v }.toInt().toString(),
+                    charts.hr.maxOf { it.hi ?: it.v }.toInt().toString(),
+                    charts.coverage,
+                ),
                 context.getColor(R.color.chart_hr), ComboChart.Mode.BAND, charts.hr,
             )
             if (charts.spo2.size >= 2) strips += ComboChart.Strip(
-                "SpO₂ ${charts.spo2.minOf { it.lo ?: it.v }.toInt()}–${charts.spo2.maxOf { it.hi ?: it.v }.toInt()}%",
+                context.getString(
+                    R.string.widget_spo2_strip,
+                    charts.spo2.minOf { it.lo ?: it.v }.toInt().toString(),
+                    charts.spo2.maxOf { it.hi ?: it.v }.toInt().toString(),
+                ),
                 context.getColor(R.color.chart_spo2), ComboChart.Mode.BAND, charts.spo2,
             )
             if (charts.hrv.size >= 2) strips += ComboChart.Strip(
-                "HRV śr. ${charts.hrv.map { it.v }.average().toInt()} ms · ${charts.hrv.size} pkt",
+                context.getString(
+                    R.string.widget_hrv_strip,
+                    charts.hrv.map { it.v }.average().toInt().toString(),
+                    charts.hrv.size.toString(),
+                ),
                 context.getColor(R.color.chart_hrv), ComboChart.Mode.DOTS, charts.hrv,
             )
             if (charts.stress.size >= 2) strips += ComboChart.Strip(
-                "Stres śr. ${charts.stress.map { it.v }.average().toInt()}",
+                context.getString(R.string.widget_stress_strip, charts.stress.map { it.v }.average().toInt().toString()),
                 context.getColor(R.color.chart_stress), ComboChart.Mode.DOTS, charts.stress,
             )
 
@@ -461,12 +495,20 @@ class RingStatusWidget : AppWidgetProvider() {
         private fun one(v: Double): String =
             String.format(Locale.US, "%.1f", v).replace('.', ',')
 
-        private fun compactViews(context: Context, tiles: List<RingTile>, low: Int, now: Long, running: Boolean): RemoteViews {
+        private fun compactViews(
+            context: Context,
+            tiles: List<RingTile>,
+            low: Int,
+            now: Long,
+            running: Boolean,
+            words: RingTileWords,
+        ): RemoteViews {
             val v = RemoteViews(context.packageName, R.layout.widget_ring_status_compact)
+            val notRunning = context.getString(R.string.widget_not_running)
             v.setViewVisibility(R.id.widget_title, if (running) View.GONE else View.VISIBLE)
-            v.setTextViewText(R.id.widget_title, NOT_RUNNING)
+            v.setTextViewText(R.id.widget_title, notRunning)
             v.setViewVisibility(R.id.widget_empty, if (tiles.isEmpty()) View.VISIBLE else View.GONE)
-            v.setTextViewText(R.id.widget_empty, NO_RING)
+            v.setTextViewText(R.id.widget_empty, context.getString(R.string.widget_no_ring))
             ROWS.forEachIndexed { i, row ->
                 val t = tiles.getOrNull(i)
                 v.setViewVisibility(row.line, if (t == null) View.GONE else View.VISIBLE)
@@ -483,9 +525,9 @@ class RingStatusWidget : AppWidgetProvider() {
                 } else {
                     line.append(battery, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
-                line.append("  ").append(RingTileText.status(t, now))
-                RingTileText.hr(t, now)?.let { line.append(" · ").append(it) }
-                RingTileText.case(t, now)?.let { line.append(" · ").append(it) }
+                line.append("  ").append(RingTileText.status(t, now, words))
+                RingTileText.hr(t, now, words)?.let { line.append(" · ").append(it) }
+                RingTileText.case(t, now, words)?.let { line.append(" · ").append(it) }
                 v.setTextViewText(row.line, line)
             }
             v.setOnClickPendingIntent(android.R.id.background, openApp(context))
@@ -525,8 +567,6 @@ class RingStatusWidget : AppWidgetProvider() {
         }
 
         private const val ACTION_REFRESH = "io.github.ringlink.widget.REFRESH"
-        private const val NOT_RUNNING = "RingLink nie działa — dotknij, aby otworzyć"
-        private const val NO_RING = "Brak pierścienia — otwórz RingLink, aby dodać."
         private const val SPAN_LOW = 0xFFE53935.toInt()
         private const val SPAN_CHARGING = 0xFF43A047.toInt()
     }

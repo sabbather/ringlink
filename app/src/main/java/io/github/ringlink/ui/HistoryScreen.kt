@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.height
@@ -22,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import io.github.ringlink.R
 import io.github.ringlink.data.Coverage
 import io.github.ringlink.data.DeviceStateEntity
 import io.github.ringlink.data.EpochEntity
@@ -36,26 +39,17 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val selectedRing by vm.selectedRing.collectAsState()
     val states by vm.deviceStates.collectAsState()
     val summary by vm.summary.collectAsState()
-    val window by vm.selectedWindow.collectAsState()
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HistoryWindow.entries.forEach { w ->
-                FilterChip(
-                    selected = w == window,
-                    onClick = { vm.selectWindow(w) },
-                    label = { Text(w.label) },
-                )
-            }
-        }
+        WindowChips(vm)
 
         if (rings.size > 1) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = selectedRing == null,
                     onClick = { vm.selectRing(null) },
-                    label = { Text("Wszystkie pierścienie") },
+                    label = { Text(stringResource(R.string.history_all_rings)) },
                 )
                 rings.forEach { ring ->
                     FilterChip(
@@ -72,13 +66,8 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         if (rows.isEmpty()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Brak danych w tym oknie", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Sync the ring to pull its history. Note the ring only hands each record " +
-                            "over once, so anything the vendor app already collected is gone from " +
-                            "the ring.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Text(stringResource(R.string.history_no_data_title), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.history_no_data_note), style = MaterialTheme.typography.bodySmall)
                 }
             }
             return@Column
@@ -87,14 +76,18 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         summary?.let { s ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Podsumowanie", style = MaterialTheme.typography.titleMedium)
-                    Text("${s.samples} rekordów")
+                    Text(stringResource(R.string.history_summary), style = MaterialTheme.typography.titleMedium)
+                    Text(pluralStringResource(R.plurals.history_records, s.samples, s.samples))
                     s.avgHeartRate?.let {
-                        Text("Tętno  śr. ${it.toInt()}  ·  ${s.minHeartRate}–${s.maxHeartRate} bpm")
+                        Text(stringResource(R.string.history_hr_line, it.toInt().toString(), (s.minHeartRate ?: 0).toString(), (s.maxHeartRate ?: 0).toString()))
                     }
-                    s.avgHrv?.let { Text("HRV  śr. ${it.toInt()} ms") }
-                    s.avgSpo2?.let { Text("SpO₂  śr. ${it.toInt()}%  ·  min ${s.minSpo2}%") }
-                    s.avgRespiratoryRate?.let { Text("Oddechy  śr. ${"%.1f".format(it)} /min") }
+                    s.avgHrv?.let { Text(stringResource(R.string.history_hrv_line, it.toInt().toString())) }
+                    s.avgSpo2?.let {
+                        Text(stringResource(R.string.history_spo2_line, it.toInt().toString(), (s.minSpo2 ?: 0).toString()))
+                    }
+                    s.avgRespiratoryRate?.let {
+                        Text(stringResource(R.string.history_rr_line, "%.1f".format(it)))
+                    }
                 }
             }
         }
@@ -102,25 +95,25 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Sparkline(
-                    title = "Heart rate",
+                    title = stringResource(R.string.history_chart_hr),
                     points = rows.points(vm) { it.heartRate?.toFloat() },
                     unit = "bpm",
                     color = ChartColors.heartRate,
                 )
                 Sparkline(
-                    title = "SpO₂",
+                    title = stringResource(R.string.history_chart_spo2),
                     points = rows.points(vm) { it.spo2?.toFloat() },
                     unit = "%",
                     color = ChartColors.spo2,
                 )
                 Sparkline(
-                    title = "HRV (RMSSD)",
+                    title = stringResource(R.string.history_chart_hrv),
                     points = rows.points(vm) { it.hrvRmssd?.toFloat() },
                     unit = "ms",
                     color = ChartColors.hrv,
                 )
                 Sparkline(
-                    title = "Respiratory rate",
+                    title = stringResource(R.string.history_chart_rr),
                     points = rows.points(vm) { it.respiratoryRate?.toFloat() },
                     unit = "/min",
                     color = ChartColors.respiratory,
@@ -133,29 +126,30 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         if (states.isNotEmpty()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Temperatura skóry", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Shown per day rather than as a trend line: these readings only arrive " +
-                            "while the phone is connected to the ring, and drawing a line through " +
-                            "clusters hours apart would invent a shape the data does not have.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Text(stringResource(R.string.history_skin_temp), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.history_skin_temp_note), style = MaterialTheme.typography.bodySmall)
                     DailyTemperature(states)
-                    Text(
-                        "Lows near room temperature are the ring off the finger — skin temperature " +
-                            "only means something while it is worn.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Text(stringResource(R.string.history_skin_temp_low), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
 
-        Text(
-            "Heart rate and its companions come from the ring's stored history, so they cover the " +
-                "whole period. Temperature and battery arrive only while the phone is connected, " +
-                "so those traces are sparser. Gaps are real gaps.",
-            style = MaterialTheme.typography.bodySmall,
-        )
+        Text(stringResource(R.string.history_traces_note), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Wybór okna (24 h, 7 dni, 30 dni) — wspólny dla zakładek Historia i metryk. */
+@Composable
+internal fun WindowChips(vm: MainViewModel) {
+    val window by vm.selectedWindow.collectAsState()
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HistoryWindow.entries.forEach { w ->
+            FilterChip(
+                selected = w == window,
+                onClick = { vm.selectWindow(w) },
+                label = { Text(stringResource(w.nameRes)) },
+            )
+        }
     }
 }
 
@@ -178,7 +172,7 @@ private fun SourcesCard(vm: MainViewModel) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Który pierścień co zapisał", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.history_sources_title), style = MaterialTheme.typography.titleMedium)
 
             ringIds.forEach { id ->
                 val ring = vm.ringOf(id)
@@ -205,7 +199,7 @@ private fun SourcesCard(vm: MainViewModel) {
                         }
                     }
                     Text(
-                        "%d h".format((totals[id] ?: 0L) / 3600),
+                        stringResource(R.string.history_hours, ((totals[id] ?: 0L) / 3600).toString()),
                         Modifier.width(52.dp).padding(start = 8.dp),
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -215,19 +209,19 @@ private fun SourcesCard(vm: MainViewModel) {
             spans.sortedByDescending { it.startCounter }.take(RECENT_SPANS).forEach { s ->
                 val ring = vm.ringOf(s.ringId)
                 Text(
-                    "${format.format(Date(vm.timeOf(s.startCounter) * 1000))} – " +
-                        "${format.format(Date(vm.timeOf(s.endCounter) * 1000))}  ·  " +
-                        "${ring.shortName}  ·  %.1f h".format(s.seconds / 3600.0),
+                    stringResource(
+                        R.string.history_span_line,
+                        format.format(Date(vm.timeOf(s.startCounter) * 1000)),
+                        format.format(Date(vm.timeOf(s.endCounter) * 1000)),
+                        ring.shortName,
+                        "%.1f".format(s.seconds / 3600.0),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = colorOf(s.ringId),
                 )
             }
 
-            Text(
-                "A ring counts as the source only where it measured a pulse. A ring in its case " +
-                    "or on a table still writes empty records, and those are not shown as data.",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Text(stringResource(R.string.history_source_note), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -248,17 +242,19 @@ private fun NightsCard(vm: MainViewModel) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Sen (estymata)", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.history_nights_title), style = MaterialTheme.typography.titleMedium)
             if (nights.isEmpty()) {
-                Text(
-                    "No nights detected in this window. Sleep is inferred from stillness and a " +
-                        "drop in heart rate, so a night the ring was not worn leaves no trace.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Text(stringResource(R.string.history_nights_none), style = MaterialTheme.typography.bodySmall)
                 return@Column
             }
             val average = nights.sumOf { it.hours } / nights.size
-            Text("%.1f h average over %d night%s".format(average, nights.size, if (nights.size == 1) "" else "s"))
+            Text(
+                stringResource(
+                    R.string.history_nights_avg,
+                    "%.1f".format(average),
+                    pluralStringResource(R.plurals.nights_count, nights.size, nights.size),
+                ),
+            )
             nights.forEach { night ->
                 val start = Date(night.startUnix * 1000)
                 val end = Date(night.endUnix * 1000)
@@ -272,25 +268,25 @@ private fun NightsCard(vm: MainViewModel) {
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
-                            "%.1f h · %s–%s".format(night.hours, clock.format(start), clock.format(end)),
+                            stringResource(
+                                R.string.history_night_hours,
+                                "%.1f".format(night.hours), clock.format(start), clock.format(end),
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                     val detail = listOfNotNull(
-                        night.lowestHeartRate?.let { "low ${'$'}it bpm" },
-                        night.averageHeartRate?.let { "avg ${'$'}it bpm" },
-                        night.averageSpo2?.let { "SpO₂ ${'$'}it%" },
-                        night.averageHrv?.let { "HRV ${'$'}it ms" },
+                        night.lowestHeartRate?.let { stringResource(R.string.history_night_low, it.toString()) },
+                        night.averageHeartRate?.let { stringResource(R.string.history_night_avg, it.toString()) },
+                        night.averageSpo2?.let { stringResource(R.string.history_night_spo2, it.toString()) },
+                        night.averageHrv?.let { stringResource(R.string.history_night_hrv, it.toString()) },
                     ).joinToString(" · ")
                     if (detail.isNotEmpty()) {
                         Text(detail, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-            Text(
-                "No stages: the ring never sends a hypnogram, and Light/Deep/REM would be invented.",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Text(stringResource(R.string.history_no_stages), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -305,7 +301,7 @@ private fun NightsCard(vm: MainViewModel) {
 private fun DailyTemperature(states: List<DeviceStateEntity>) {
     val worn = states.filter { it.skinTempA in 20.0..42.0 }
     if (worn.isEmpty()) {
-        Text("Brak pomiarów temperatury w tym oknie.", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.history_temp_none), style = MaterialTheme.typography.bodySmall)
         return
     }
     val format = remember { SimpleDateFormat("EEE d MMM", Locale.getDefault()) }
@@ -321,7 +317,10 @@ private fun DailyTemperature(states: List<DeviceStateEntity>) {
             ) {
                 Text(day, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "%.1f–%.1f °C · median %.1f".format(values.first(), values.last(), median),
+                    stringResource(
+                        R.string.history_temp_line,
+                        "%.1f".format(values.first()), "%.1f".format(values.last()), "%.1f".format(median),
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

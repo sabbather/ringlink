@@ -1,18 +1,22 @@
 package io.github.ringlink.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ringlink.R
 import io.github.ringlink.data.EpochEntity
 import io.github.ringlink.data.Metric
 import io.github.ringlink.data.MetricBucket
@@ -22,17 +26,18 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Zakładka jednej metryki — ta sama głębia co Kroki: podsumowanie, wykres, tabela godzin
- * lub dni, rozkład. Wszystko liczone z epok z synku (pełna historia), więc działa offline.
+ * Zakładka jednej metryki — ta sama głębia co Kroki: wybór okna, podsumowanie, wykres, tabela
+ * godzin lub dni, rozkład. Wszystko liczone z epok z synku (pełna historia), więc działa offline.
  */
 @Composable
 fun MetricScreen(
-    rows: List<EpochEntity>,
-    anchor: Long,
+    vm: MainViewModel,
     metric: Metric,
-    window: HistoryWindow,
     modifier: Modifier = Modifier,
 ) {
+    val rows by vm.visibleHistory.collectAsState()
+    val window by vm.selectedWindow.collectAsState()
+    val anchor = vm.epochAnchor()
     val zone = remember { ZoneId.systemDefault() }
     val points = remember(rows, metric, anchor) {
         if (metric == Metric.STRESS) Metrics.stressPoints(rows, anchor) else Metrics.points(rows, metric, anchor)
@@ -50,34 +55,44 @@ fun MetricScreen(
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
-        SectionCard("${metric.label} — podsumowanie") {
+        // Okno (24 h, 7 dni, 30 dni) wybiera się tu, a nie dopiero na zakładce Historia.
+        WindowChips(vm)
+
+        SectionCard(stringResource(R.string.metric_summary_title, stringResource(metric.nameRes()))) {
             if (summary == null) {
-                Text("Brak danych w tym oknie. Dane pojawią się po synku z pierścienia.")
+                Text(stringResource(R.string.metric_no_data))
                 return@SectionCard
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Stat("min", summary.min, metric.unit)
-                Stat("mediana", summary.median, metric.unit)
-                Stat("max", summary.max, metric.unit)
+                Stat(stringResource(R.string.metric_min), summary.min, metric.unit)
+                Stat(stringResource(R.string.metric_median), summary.median, metric.unit)
+                Stat(stringResource(R.string.metric_max), summary.max, metric.unit)
             }
             Text(
-                "10–90 percentyl: ${summary.p10.toInt()}–${summary.p90.toInt()}${metric.unit} · " +
-                    "pomiarów: ${summary.count}",
+                stringResource(
+                    R.string.metric_percentiles,
+                    summary.p10.toInt().toString(), summary.p90.toInt().toString(), metric.unit,
+                    summary.count.toString(),
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
 
         SectionCard(
-            if (window == HistoryWindow.DAY) "Ostatnie 24 h (mediana godzinowa)"
-            else if (window == HistoryWindow.MONTH) "Ostatnie 30 dni (mediana dzienna)"
-            else "Ostatnie 7 dni (mediana dzienna)",
+            stringResource(
+                when (window) {
+                    HistoryWindow.DAY -> R.string.metric_chart_day
+                    HistoryWindow.MONTH -> R.string.metric_chart_month
+                    else -> R.string.metric_chart_week
+                },
+            ),
         ) {
             if (bars.isEmpty()) {
-                Text("Brak danych.")
+                Text(stringResource(R.string.metric_no_data_short))
                 return@SectionCard
             }
             Sparkline(
-                title = metric.label,
+                title = stringResource(metric.nameRes()),
                 points = bars.map {
                     Point(it.startMs / 1000, it.median, source = null)
                 },
@@ -87,9 +102,9 @@ fun MetricScreen(
             )
         }
 
-        SectionCard("Tabela") {
+        SectionCard(stringResource(R.string.metric_table)) {
             if (bars.isEmpty()) {
-                Text("Brak danych.")
+                Text(stringResource(R.string.metric_no_data_short))
                 return@SectionCard
             }
             bars.asReversed().take(if (window == HistoryWindow.DAY) 24 else 30).forEach { b ->
@@ -105,8 +120,7 @@ fun MetricScreen(
                 ) {
                     Text(label, style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "${b.median.toInt()}${metric.unit}  " +
-                            "(${b.min.toInt()}–${b.max.toInt()}, ${b.count}x)",
+                        "${b.median.toInt()}${metric.unit}  (${b.min.toInt()}–${b.max.toInt()}, ${b.count}×)",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -114,11 +128,11 @@ fun MetricScreen(
         }
 
         if (window == HistoryWindow.MONTH && summary != null) {
-            SectionCard("Rozkład wartości") {
+            SectionCard(stringResource(R.string.metric_distribution)) {
                 val width = if (metric == Metric.SPO2) 2f else if (metric == Metric.HRV) 10f else 5f
                 val hist = Metrics.histogram(points, width)
                 if (hist.isEmpty()) {
-                    Text("Brak danych.")
+                    Text(stringResource(R.string.metric_no_data_short))
                     return@SectionCard
                 }
                 val maxCount = hist.maxOf { it.count }
@@ -144,6 +158,17 @@ fun MetricScreen(
             }
         }
     }
+}
+
+/** Nazwa metryki w języku telefonu. */
+@StringRes
+internal fun Metric.nameRes(): Int = when (this) {
+    Metric.HR -> R.string.metric_name_hr
+    Metric.HRV -> R.string.metric_name_hrv
+    Metric.SPO2 -> R.string.metric_name_spo2
+    Metric.RR -> R.string.metric_name_rr
+    Metric.MOTION -> R.string.metric_name_motion
+    Metric.STRESS -> R.string.metric_name_stress
 }
 
 @Composable

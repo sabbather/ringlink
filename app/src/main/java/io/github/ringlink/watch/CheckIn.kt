@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import io.github.ringlink.L
+import io.github.ringlink.R
 import io.github.ringlink.ble.RingService
 import java.util.concurrent.TimeUnit
 
@@ -66,10 +67,10 @@ object CheckIn {
 
         val days = settings.daysSinceExposure
         AlarmNotifier(context).raise(
-            title = "Check in",
+            title = context.getString(R.string.ci_check_in_title),
             body = buildString {
-                append("Open RingLink and confirm you are alright.")
-                if (days != null) append(" Day $days since the bite.")
+                append(context.getString(R.string.ci_check_in_body))
+                if (days != null) append(context.getString(R.string.ci_check_in_day, days.toString()))
             },
         )
         // The ring is on a finger; a phone may be in another room.
@@ -91,9 +92,8 @@ object CheckIn {
         if (!settings.enabled || settings.pendingSince == 0L) return
         val waited = TimeUnit.MILLISECONDS.toMinutes(System.currentTimeMillis() - settings.pendingSince)
         AlarmNotifier(context).raise(
-            title = "No answer for $waited minutes",
-            body = "The last check-in went unanswered. If you are reading this and feel unwell — " +
-                "confused, feverish, a stiff neck — call for help now.",
+            title = context.getString(R.string.ci_no_answer_title, waited.toString()),
+            body = context.getString(R.string.ci_no_answer_body),
         )
         RingService.start(context, RingService.ACTION_BUZZ)
         L.w("check-in unanswered for $waited min")

@@ -6,14 +6,17 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
-/** Metryka, którą można pokazać na wykresach i w tabelach. */
-enum class Metric(val label: String, val unit: String) {
-    HR("Tętno", " bpm"),
-    HRV("HRV / RMSSD", " ms"),
-    SPO2("SpO₂", "%"),
-    RR("Oddechy", "/min"),
-    MOTION("Ruch", ""),
-    STRESS("Stres", ""),
+/**
+ * Metryka, którą można pokazać na wykresach i w tabelach. Jej nazwa należy do ekranu
+ * (ui/MetricScreen.nameRes), żeby była w języku telefonu; tu tylko jednostka.
+ */
+enum class Metric(val unit: String) {
+    HR(" bpm"),
+    HRV(" ms"),
+    SPO2("%"),
+    RR("/min"),
+    MOTION(""),
+    STRESS(""),
 }
 
 /** Jedna wartość metryki o danym czasie. */

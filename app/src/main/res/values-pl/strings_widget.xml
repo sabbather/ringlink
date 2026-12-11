@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widżet na ekranie głównym -->
+    <string name="widget_not_running">RingLink nie działa — dotknij, aby otworzyć</string>
+    <string name="widget_no_ring">Brak pierścienia — otwórz RingLink, aby dodać.</string>
+    <string name="tile_no_contact">brak kontaktu · %s</string>
+    <string name="tile_no_reading">brak odczytu</string>
+    <string name="tile_charged">naładowany</string>
+    <string name="tile_charging">ładuje się</string>
+    <string name="tile_connected">połączony</string>
+    <string name="tile_worn">na palcu</string>
+    <string name="tile_off_finger">zdjęty</string>
+    <string name="tile_case">etui %s%%</string>
+    <string name="tile_case_plugged">&#160;· podłączone</string>
+    <string name="tile_case_was">etui było %1$s%% · %2$s</string>
+    <string name="tile_hr_age">%1$d bpm · %2$s</string>
+    <string name="widget_sleep_title_deficit">Sen: śr. %1$s h · deficyt %2$s h (cel %3$s h)</string>
+    <string name="widget_sleep_title_met">Sen: śr. %1$s h · cel osiągnięty (cel %2$s h)</string>
+    <string name="widget_hr_strip">HR %1$s–%2$s · epoki: %3$s</string>
+    <string name="widget_spo2_strip">SpO₂ %1$s–%2$s%%</string>
+    <string name="widget_hrv_strip">HRV śr. %1$s ms · punkty: %2$s</string>
+    <string name="widget_stress_strip">Stres śr. %s</string>
+
+    <!-- Kafelki szybkich ustawień -->
+    <string name="tile_coffee">Kawa</string>
+    <string name="tile_coffee_subtitle">Zapisz wypitą kawę</string>
+    <string name="tile_coffee_done">Zapisano</string>
+    <string name="tile_sync">Sync</string>
+    <string name="tile_sync_connected">Pierścień połączony</string>
+    <string name="tile_sync_off">Usługa nie działa</string>
+    <string name="tile_sync_running">Synchronizuję…</string>
+
+    <!-- Linia stanu usługi na ekranie Status -->
+    <string name="service_idle">Gotowy</string>
+    <string name="service_connecting">Łączę z pierścieniem…</string>
+    <string name="service_measuring_hr">Mierzę tętno…</string>
+    <string name="service_measuring_spo2">Mierzę saturację…</string>
+    <string name="service_waiting">Czekam na pierścień…</string>
+    <string name="service_sync_in_progress">Pierścień się synchronizuje — spróbuj za chwilę</string>
+    <string name="service_result">%1$s: %2$s%3$s</string>
+    <string name="service_no_reading">Brak odczytu — sprawdź, czy pierścień jest na palcu</string>
+    <string name="service_no_ring">Brak połączenia z pierścieniem</string>
+    <plurals name="service_blinking">
+        <item quantity="one">Miganie %d pierścieniem…</item>
+        <item quantity="few">Miganie %d pierścieniami…</item>
+        <item quantity="many">Miganie %d pierścieniami…</item>
+        <item quantity="other">Miganie %d pierścieniami…</item>
+    </plurals>
+    <string name="service_connected">Połączono</string>
+    <string name="service_reexporting">Ponowny eksport…</string>
+    <string name="service_reexported">Wyeksportowano ponownie: rekordy %1$s, noce %2$s, kwadranse kroków %3$s</string>
+    <string name="service_syncing">Synchronizuję…</string>
+    <plurals name="service_synced">
+        <item quantity="one">Zsynchronizowano %d rekord</item>
+        <item quantity="few">Zsynchronizowano %d rekordy</item>
+        <item quantity="many">Zsynchronizowano %d rekordów</item>
+        <item quantity="other">Zsynchronizowano %d rekordów</item>
+    </plurals>
+    <string name="service_live_finished">Pomiar na żywo zakończony</string>
+    <string name="service_live_stopped">Pomiar na żywo zatrzymany</string>
+    <string name="service_writing_history">Zapisuję przywróconą historię do Health Connect…</string>
+    <string name="service_history_written">Przywrócona historia zapisana w Health Connect</string>
+
+    <!-- Stałe powiadomienie usługi -->
+    <string name="notice_channel_connection">Połączenie z pierścieniem</string>
+    <string name="notice_channel_battery">Bateria pierścienia i etui</string>
+    <string name="notice_no_rings">Nie skonfigurowano pierścienia</string>
+    <string name="notice_all_connected">Pierścienie połączone</string>
+    <string name="notice_ring_unreachable">Pierścień poza zasięgiem</string>
+    <string name="notice_unreachable">%s poza zasięgiem</string>
+    <string name="notice_offline">offline</string>
+    <string name="notice_charging">ładuje się</string>
+    <string name="notice_connected">połączony</string>
+    <string name="notice_worn">na palcu</string>
+    <string name="notice_off_finger">zdjęty</string>
+    <string name="notice_open_app">Otwórz RingLink, aby dodać pierścień</string>
+
+    <!-- Powiadomienia o baterii pierścienia i etui -->
+    <string name="low_battery_title">%1$s ma %2$s%%</string>
+    <string name="low_battery_swap">Przełóż się na %1$s — ma %2$s%%.</string>
+    <string name="low_battery_charge">Naładuj go wkrótce — rozładowany pierścień niczego nie rejestruje, a tej przerwy nie da się odzyskać.</string>
+    <string name="charged_title">%s naładowany</string>
+    <string name="charged_text">Gotowy, żeby założyć go na palec.</string>
+    <string name="case_low_title">Etui pierścienia %1$s ma %2$s%%</string>
+    <string name="case_low_text">Podłącz etui do prądu — rozładowane nie naładuje pierścienia.</string>
+</resources>

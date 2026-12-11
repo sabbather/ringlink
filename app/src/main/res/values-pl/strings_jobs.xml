@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kopie zapasowe: komunikaty zadań na karcie Kopie zapasowe -->
+    <string name="job_backing_up">Tworzę kopię…</string>
+    <string name="job_backed_up">Zapisano kopię: epoki %1$s, odczyty %2$s.</string>
+    <string name="job_backing_up_folder">Zapisuję kopię w folderze…</string>
+    <string name="job_backed_up_folder">Kopia zapisana w folderze.</string>
+    <string name="job_failed">Nie udało się: %s</string>
+    <string name="job_cannot_open_for_write">Nie udało się otworzyć pliku do zapisu.</string>
+    <string name="job_checking">Sprawdzam kopię…</string>
+    <string name="job_cannot_open">Nie udało się otworzyć pliku.</string>
+    <string name="job_backup_checked">Kopia sprawdzona.</string>
+    <string name="job_cannot_restore">Tej kopii nie można przywrócić.</string>
+    <string name="job_restoring">Przywracam… nie zamykaj RingLink, aż to się skończy.</string>
+    <string name="job_restored">Przywrócono: epoki %1$s, odczyty %2$s</string>
+    <string name="job_restored_nothing"> — wszystko już tu było</string>
+    <string name="job_settings_restored"> Ustawienia przywrócone.</string>
+    <plurals name="job_rings_added">
+        <item quantity="one"> Dodany pierścień: %d.</item>
+        <item quantity="few"> Dodane pierścienie: %d.</item>
+        <item quantity="many"> Dodanych pierścieni: %d.</item>
+        <item quantity="other"> Dodanych pierścieni: %d.</item>
+    </plurals>
+    <string name="job_restore_interrupted">Przywracanie nie zostało ukończone — aplikacja została zamknięta w jego trakcie. Można je bezpiecznie powtórzyć: wybierz tę samą kopię jeszcze raz.</string>
+
+    <!-- Automatyczne kopie -->
+    <string name="ab_create_failed">Nie udało się utworzyć pliku w folderze kopii.</string>
+    <string name="ab_create_backup_failed">Nie udało się utworzyć pliku kopii.</string>
+    <string name="ab_copy_mismatch">Kopia w folderze nie zgadza się z wykonaną kopią.</string>
+    <string name="ab_open_failed">Nie udało się otworzyć pliku kopii do zapisu.</string>
+    <string name="ab_self_check_failed">Kopia nie przeszła własnego sprawdzania: %s</string>
+    <string name="ab_unreachable">Folder kopii jest już niedostępny — wybierz go ponownie.</string>
+    <string name="ab_ok_rows">OK · wiersze: %s</string>
+    <string name="ab_channel">Kopie zapasowe</string>
+    <string name="ab_failed_title">Automatyczna kopia nie powiodła się</string>
+    <string name="ab_unknown_error">Nieznany błąd</string>
+
+    <!-- Alarm kontrolny -->
+    <string name="ci_channel">Alarm zdrowotny</string>
+    <string name="ci_channel_desc">Alerty, które muszą dotrzeć, nawet gdy telefon jest wyciszony</string>
+    <string name="ci_check_in_title">Potwierdź, że wszystko w porządku</string>
+    <string name="ci_check_in_body">Otwórz RingLink i potwierdź, że wszystko w porządku.</string>
+    <string name="ci_check_in_day"> Dzień %s od ukąszenia.</string>
+    <string name="ci_no_answer_title">Brak odpowiedzi od %s min</string>
+    <string name="ci_no_answer_body">Ostatnie potwierdzenie pozostało bez odpowiedzi. Jeśli to czytasz i źle się czujesz — jesteś zdezorientowany, masz gorączkę albo sztywny kark — wezwij pomoc teraz.</string>
+    <string name="ci_test_title">Alarm testowy</string>
+    <string name="ci_test_body">Tak wygląda i brzmi prawdziwy alert.</string>
+</resources>

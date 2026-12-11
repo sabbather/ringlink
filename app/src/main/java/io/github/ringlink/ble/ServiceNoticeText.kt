@@ -1,5 +1,8 @@
 package io.github.ringlink.ble
 
+import android.content.res.Resources
+import io.github.ringlink.R
+
 /**
  * Tekst stałego powiadomienia usługi — czysta logika, do testów na JVM.
  *
@@ -17,29 +20,58 @@ object ServiceNoticeText {
         val worn: Boolean,
     )
 
+    /** Napisy powiadomienia w języku telefonu — czytane z zasobów, żeby logikę dało się testować. */
+    data class Words(
+        val noRings: String,
+        val allConnected: String,
+        val ringUnreachable: String,
+        val unreachable: String,
+        val offline: String,
+        val charging: String,
+        val connected: String,
+        val worn: String,
+        val offFinger: String,
+        val openApp: String,
+    ) {
+        companion object {
+            fun from(res: Resources): Words = Words(
+                noRings = res.getString(R.string.notice_no_rings),
+                allConnected = res.getString(R.string.notice_all_connected),
+                ringUnreachable = res.getString(R.string.notice_ring_unreachable),
+                unreachable = res.getString(R.string.notice_unreachable),
+                offline = res.getString(R.string.notice_offline),
+                charging = res.getString(R.string.notice_charging),
+                connected = res.getString(R.string.notice_connected),
+                worn = res.getString(R.string.notice_worn),
+                offFinger = res.getString(R.string.notice_off_finger),
+                openApp = res.getString(R.string.notice_open_app),
+            )
+        }
+    }
+
     /** Tytuł i treść powiadomienia dla danej listy pierścieni. */
-    fun of(rings: List<Ring>): Pair<String, String> {
+    fun of(rings: List<Ring>, words: Words): Pair<String, String> {
         val unreachable = rings.filterNot { it.connected }
         val title = when {
-            rings.isEmpty() -> "No ring configured"
-            unreachable.isEmpty() -> "Rings connected"
-            unreachable.size == rings.size -> "Ring unreachable"
-            else -> "${unreachable.joinToString(", ") { it.shortName }} unreachable"
+            rings.isEmpty() -> words.noRings
+            unreachable.isEmpty() -> words.allConnected
+            unreachable.size == rings.size -> words.ringUnreachable
+            else -> String.format(words.unreachable, unreachable.joinToString(", ") { it.shortName })
         }
         val detail = rings.joinToString(" · ") { ring ->
             val charge = ring.battery?.let { "$it%" }
             // Stan ładowania jest znany dopiero, gdy pierścień przyśle deskryptor, więc do
             // tego czasu lepiej nic nie twierdzić, niż pisać „na palcu" bez dowodu.
             val where = when {
-                !ring.connected -> "offline"
-                ring.onCharger -> "charging"
-                ring.battery == null -> "connected"
-                ring.worn -> "worn"
-                else -> "off finger"
+                !ring.connected -> words.offline
+                ring.onCharger -> words.charging
+                ring.battery == null -> words.connected
+                ring.worn -> words.worn
+                else -> words.offFinger
             }
             listOfNotNull(ring.shortName, charge, where).joinToString(" ")
         }
-        return title to detail.ifEmpty { "Open RingLink to add a ring" }
+        return title to detail.ifEmpty { words.openApp }
     }
 
     private val Ring.shortName: String get() = name.substringAfterLast('-', name)

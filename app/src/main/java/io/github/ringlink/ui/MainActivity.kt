@@ -18,10 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -43,9 +43,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.ringlink.R
+import io.github.ringlink.data.Metric
 import io.github.ringlink.health.HealthExporter
 import io.github.ringlink.ble.RingService
 import io.github.ringlink.backup.BackupJobs
@@ -108,11 +113,12 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
     ) { vm.refresh() }
 
     var tab by remember { mutableIntStateOf(0) }
-    val rows by vm.visibleHistory.collectAsState()
-    val window by vm.selectedWindow.collectAsState()
-    val tabs = listOf("Status", "Tętno", "HRV", "SpO₂", "Sen", "Kroki", "Historia")
+    val tabs = listOf(
+        R.string.tab_status, R.string.tab_heart_rate, R.string.tab_hrv, R.string.tab_spo2,
+        R.string.tab_sleep, R.string.tab_steps, R.string.tab_history,
+    )
 
-    Scaffold(topBar = { TopAppBar(title = { Text("RingLink") }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }) { padding ->
         Column(
             Modifier
                 .padding(padding)
@@ -123,7 +129,7 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                     androidx.compose.material3.Tab(
                         selected = tab == i,
                         onClick = { tab = i },
-                        text = { Text(label) },
+                        text = { Text(stringResource(label)) },
                     )
                 }
             }
@@ -135,456 +141,370 @@ private fun RingLinkApp(vm: MainViewModel = viewModel()) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (tab) {
-                    1 -> { MetricScreen(rows, vm.epochAnchor(), io.github.ringlink.data.Metric.HR, window); return@Column }
-                    2 -> { MetricScreen(rows, vm.epochAnchor(), io.github.ringlink.data.Metric.HRV, window); return@Column }
-                    3 -> { MetricScreen(rows, vm.epochAnchor(), io.github.ringlink.data.Metric.SPO2, window); return@Column }
+                    1 -> { MetricScreen(vm, Metric.HR); return@Column }
+                    2 -> { MetricScreen(vm, Metric.HRV); return@Column }
+                    3 -> { MetricScreen(vm, Metric.SPO2); return@Column }
                     4 -> { SleepScreen(vm); return@Column }
                     5 -> { StepsScreen(vm); return@Column }
                     6 -> { HistoryScreen(vm); return@Column }
                 }
-            TodayCard(vm)
 
-            SectionCard("Pierścienie") {
-                if (ui.rings.isEmpty()) {
-                    Text("Nie ma jeszcze żadnego pierścienia.")
-                    Text(
-                        "Rings already paired with this phone appear below — pairing is shared " +
-                            "between apps, so there is nothing to scan for.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                } else {
-                    ui.rings.forEach { ring ->
-                        val live = service.rings.firstOrNull { it.address == ring.address }
-                        RingRow(
-                            title = ui.ringAlias.takeIf { it.isNotBlank() } ?: ring.shortName,
-                            connected = live?.connected == true,
-                            battery = live?.battery,
-                            onCharger = live?.onCharger == true,
-                            canVibrate = ring.canVibrate,
-                            skinTemp = live?.skinTemp,
-                            info = live?.info?.summary(),
-                            caseLine = live?.let { caseLine(it) },
-                            worn = live?.worn == true,
-                            onRemove = { vm.removeRing(ring.address) },
-                        )
-                    }
-                    Text(service.status, style = MaterialTheme.typography.bodySmall)
-                    // Dwa rzędy po dwa przyciski: przy trzech w jednym rzędzie polskie
-                    // słowa łamały się w pionie („Połą / cz").
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(onClick = { vm.connect() }, Modifier.weight(1f)) { Text("Połącz") }
-                        Button(
-                            onClick = { vm.syncNow() },
-                            enabled = !service.syncing,
-                            modifier = Modifier.weight(1f),
-                        ) { Text("Synchronizuj") }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(onClick = { vm.testBuzz() }, Modifier.weight(1f)) { Text("Wibruj") }
-                        OutlinedButton(onClick = { vm.findRing() }, Modifier.weight(1f)) { Text("Znajdź") }
-                    }
-                }
+                TodayCard(vm)
 
-                Text("Dodaj pierścień", style = MaterialTheme.typography.titleSmall)
-                OutlinedTextField(
-                    value = ui.ringAlias,
-                    onValueChange = { vm.setRingAlias(null, it) },
-                    label = { Text("Nazwa pierścienia (np. FRODO)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                ui.candidates.forEach { candidate ->
-                    OutlinedButton(onClick = { vm.addRing(candidate) }, Modifier.fillMaxWidth()) {
-                        Text("${candidate.name}  (paired)")
-                    }
-                }
-                ui.discovered.forEach { found ->
-                    OutlinedButton(onClick = { vm.addDiscovered(found) }, Modifier.fillMaxWidth()) {
-                        Text("${found.name}  (${found.rssi} dBm)")
-                    }
-                }
-                if (ui.scanning) {
-                    Text("Searching… take the ring off its charger and hold it near the phone.",
-                        style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { vm.stopScan() }, Modifier.fillMaxWidth()) { Text("Stop") }
-                } else {
-                    OutlinedButton(onClick = { vm.startScan() }, Modifier.fillMaxWidth()) {
-                        Text("Szukaj nowego pierścienia")
-                    }
-                }
-            }
-
-            SectionCard("Zmierz teraz") {
-                val live = service.measuring
-                if (live != null) {
-                    Text(
-                        live.latest?.let { "$it${if (live.mode == LiveMode.SPO2) " %" else " bpm"}" }
-                            ?: "…",
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
-                    Text(
-                        "${live.mode.label} on ${live.ringName} · ${live.elapsedSeconds}s of " +
-                            "${LiveMeasurement.DEFAULT_DURATION_SECONDS}s",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    LinearProgressIndicator(
-                        progress = {
-                            live.elapsedSeconds.toFloat() /
-                                LiveMeasurement.DEFAULT_DURATION_SECONDS
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    service.lastMeasurement?.let { last ->
-                        val unit = if (last.mode == LiveMode.SPO2) "%" else " bpm"
-                        Text("Last: ${last.mode.label} ${last.value}$unit")
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { vm.measureHeartRate() }) { Text("Tętno") }
-                        Button(onClick = { vm.measureSpo2() }) { Text("Saturacja") }
-                    }
-                    Text(
-                        "Takes about ${LiveMeasurement.DEFAULT_DURATION_SECONDS} seconds. Keep the " +
-                            "ring snug and your hand still — the sensor needs a few seconds to " +
-                            "settle, so the reading moves before it lands.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                OutlinedButton(onClick = { vm.findRing() }, Modifier.fillMaxWidth()) {
-                    Text("Znajdź pierścień")
-                }
-                Text(
-                    "Blinks the locator light (and buzzes, on a ring that can) for a few seconds.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-
-            SectionCard("Kawa") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CoffeeLog.DOSES_MG.forEach { dose ->
-                        val label = "$dose mg"
-                        if (dose == CoffeeLog.DEFAULT_DOSE_MG) {
-                            Button(onClick = { vm.logCoffee(dose) }, Modifier.weight(1f)) { Text(label) }
-                        } else {
-                            OutlinedButton(onClick = { vm.logCoffee(dose) }, Modifier.weight(1f)) { Text(label) }
-                        }
-                    }
-                }
-                Text(
-                    "Zapisuje czas wypicia kawy i wysyła na serwer do liczenia okna kawowego. " +
-                        "40 mg to słaba kawa albo herbata, 80 mg zwykła kawa, 130 mg podwójne espresso. " +
-                        "Log trafia do lokalnego bufora i nie ginie bez sieci.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                OutlinedButton(
-                    onClick = { vm.undoCoffee() },
-                    enabled = ui.lastCoffeeAt > 0,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Cofnij ostatnią kawę") }
-            }
-
-            SectionCard("Dane") {
-                Text("${ui.storedEpochs} records stored locally")
-                Text("${ui.pendingExport} waiting to export")
-                if (service.lastSyncAt > 0) {
-                    Text(
-                        "Last sync: " + DateFormat.getDateTimeInstance()
-                            .format(Date(service.lastSyncAt)),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                Text(
-                    "History is a destructive read — the ring drops each page once it is " +
-                        "acknowledged, so everything is written here first and exported afterwards.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-
-            SectionCard("Serwer (Frodo)") {
-                OutlinedTextField(
-                    value = ui.uploadEndpoint,
-                    onValueChange = vm::setUploadEndpoint,
-                    label = { Text("Endpoint URL") },
-                    placeholder = { Text("http://192.168.1.10:8100") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = ui.uploadToken,
-                    onValueChange = vm::setUploadToken,
-                    label = { Text("Token") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(onClick = { vm.testConnection() }) { Text("Test połączenia") }
-                    OutlinedButton(onClick = { vm.uploadNow() }) { Text("Wyślij teraz") }
-                }
-                ui.serverStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                Text(
-                    "Codzienny upload danych (POST /ingest) na Twój serwer. Endpoint i token " +
-                        "zapisują się lokalnie; dane nie trafiają nigdzie indziej.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-
-            SectionCard("Tętno na żywo") {
-                ToggleRow(
-                    "Mierz w tle",
-                    ui.autoHrEnabled,
-                    vm::setAutoHr,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Every ${intervalLabel(ui.autoHrSeconds)}", Modifier.weight(1f))
-                    OutlinedButton(
-                        onClick = { vm.setAutoHrSeconds(ui.autoHrSeconds - 30) },
-                        enabled = ui.autoHrSeconds > 30,
-                    ) { Text("−") }
-                    OutlinedButton(
-                        onClick = { vm.setAutoHrSeconds(ui.autoHrSeconds + 30) },
-                        enabled = ui.autoHrSeconds < 7200,
-                    ) { Text("+") }
-                }
-                Text(
-                    "2,5 min to fabryczny interwał: tyle pierścień sam próbkuje tętno do epok. " +
-                        "Krótszy interwał = świeższe dane, ale większe zużycie baterii. " +
-                        "Pierścień na ładowarce nie jest mierzony, a pomiar trwa ~30 s. " +
-                        "W godzinach ciszy (22–7) pomiar nie działa — nocą pierścień sam mierzy " +
-                        "tętno do epok snu.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text("Tryb live", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { vm.startLive(5) }) { Text("5 min") }
-                    OutlinedButton(onClick = { vm.startLive(15) }) { Text("15 min") }
-                    OutlinedButton(onClick = { vm.stopLive() }) { Text("Stop") }
-                }
-                OutlinedButton(onClick = { vm.requestBatteryExemption() }, Modifier.fillMaxWidth()) {
-                    Text("Wyłącz optymalizację baterii")
-                }
-                Text(
-                    "Huawei i podobne ROM-y usypiają usługi w tle — wtedy tętno na widżecie " +
-                        "się nie odświeża i noc może się nie zsynchronizować. Wyłączenie " +
-                        "optymalizacji dla RingLink temu zapobiega.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    "Live mode samples the pulse about every 2 s — that is the ring's own " +
-                        "limit, and it cannot be pushed faster. It runs in 30 s sessions with " +
-                        "short pauses, because a measurement owns the link: steps and " +
-                        "notification buzzes pause while it runs. Continuous measuring drains " +
-                        "the ring's battery quickly, so use it for a workout or a check, not " +
-                        "all day.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-
-            SectionCard("Health Connect") {
-                when {
-                    !ui.healthConnectAvailable ->
-                        Text("Not available on this device.")
-                    ui.healthConnectGranted ->
-                        Text("Connected — heart rate, HRV, SpO₂, respiratory rate, skin temperature, steps and estimated sleep.")
-                    else -> {
-                        Text("Permission needed to write your ring data.")
-                        Button(onClick = { healthPermissions.launch(vm.exporter.permissions) }) {
-                            Text("Nadaj")
-                        }
-                    }
-                }
-                ToggleRow("Export to Health Connect", ui.exportToHealthConnect, vm::setExport)
-                ToggleRow("Estimate sleep", ui.estimateSleep, vm::setEstimateSleep)
-                Text(
-                    "The ring does not report sleep, so it is inferred from stillness and a " +
-                        "drop in heart rate — a good estimate, not a measurement.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                OutlinedButton(onClick = { vm.reExport() }, Modifier.fillMaxWidth()) {
-                    Text("Eksportuj wszystko ponownie")
-                }
-                OutlinedButton(
-                    onClick = { exportCsv.launch("ringlink-${System.currentTimeMillis() / 1000}.csv") },
-                    Modifier.fillMaxWidth(),
-                ) { Text("Eksportuj dane do CSV") }
-                ui.exportMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                Text(
-                    "Everything the app holds, with each reading's raw ring counter alongside its " +
-                        "timestamp — so the file stays correctable if the time anchor ever is.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    "Rewrites all stored records at their current timestamps — use it after a " +
-                        "clock correction, or once permission is granted.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-
-            SectionCard("Kopie zapasowe") {
-                val b = ui.backup
-                val job by vm.backupJob.collectAsState()
-                Text(
-                    "This phone holds the only complete copy of what your rings recorded: reading " +
-                        "history off a ring erases it there, and Health Connect only gets derived " +
-                        "records. A backup keeps every reading and your settings in one file.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { backupTo.launch(BackupRotation.manualNameFor(System.currentTimeMillis())) },
-                        enabled = !job.busy,
-                    ) { Text("Kopia teraz") }
-                    OutlinedButton(
-                        onClick = { restoreFrom.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                        enabled = !job.busy,
-                    ) { Text("Przywróć…") }
-                }
-                Text(
-                    "Restoring merges: readings are only ever added, never overwritten, so restoring " +
-                        "an old backup cannot lose anything recorded since.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-
-                ToggleRow("Automatic daily backup", b.autoEnabled, vm::setAutoBackup)
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        when {
-                            b.folderName == null -> "No folder chosen"
-                            !b.folderReachable -> "Folder ${b.folderName} — no longer reachable"
-                            else -> "Folder: ${b.folderName}"
-                        },
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    OutlinedButton(onClick = { backupFolder.launch(null) }) { Text("Wybierz") }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Keep the last ${b.keep}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    OutlinedButton(onClick = { vm.setBackupKeep(b.keep - 1) }, enabled = b.keep > 1) { Text("−") }
-                    OutlinedButton(onClick = { vm.setBackupKeep(b.keep + 1) }) { Text("+") }
-                }
-                when {
-                    b.autoEnabled && b.folderName == null ->
-                        Text("Choose a folder to start backing up.", style = MaterialTheme.typography.bodySmall)
-                    b.lastAt > 0 ->
-                        Text(
-                            "Last automatic backup ${ago(b.lastAt)} · ${b.lastResult ?: ""}",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                }
-                OutlinedButton(
-                    onClick = { vm.backupToFolderNow() },
-                    enabled = !job.busy && b.folderName != null,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Kopia do folderu teraz") }
-                Text(
-                    "Choose any folder the file picker offers — a cloud folder such as Drive or " +
-                        "Nextcloud keeps copies off the phone. Backups are not encrypted: they " +
-                        "contain your health data, so keep them somewhere private.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                job.message?.let { msg ->
-                    Text(msg, style = MaterialTheme.typography.bodyMedium)
-                    if (msg == BackupJobs.INTERRUPTED) {
-                        TextButton(onClick = vm::dismissBackupNotice) { Text("Got it") }
-                    }
-                }
-                job.pending?.let { p ->
-                    RestoreDialog(p, onConfirm = vm::confirmRestore, onCancel = vm::cancelRestore)
-                }
-            }
-
-            SectionCard("Wibracje pierścienia") {
-                ToggleRow("Przy powiadomieniach", ui.buzzOnNotifications, vm::setBuzzOnNotifications)
-                ToggleRow("Przy połączeniach", ui.buzzOnCalls, vm::setBuzzOnCalls)
-                if (!ui.notificationAccess) {
-                    Text(
-                        "Notification access is off, so notifications cannot buzz the ring.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    val context = androidx.compose.ui.platform.LocalContext.current
-                    OutlinedButton(onClick = {
-                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }) { Text("Włącz dostęp do powiadomień") }
-                }
-            }
-
-            SectionCard("Pogoda") {
-                ToggleRow("Pogoda z aplikacji pogodowej", ui.weatherEnabled, vm::setWeatherEnabled)
-                Text(
-                    "Tells a ring left out in the cold from a cold finger on a walk. RingLink stays " +
-                        "offline: a weather app fetches the weather and hands it over inside the phone.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                if (ui.weatherEnabled) {
-                    val setup = "Install Breezy Weather (F-Droid) and add your city, then in Breezy: " +
-                        "Settings → External modules → Data sharing → Send Gadgetbridge data, and tick " +
-                        "RingLink. QuickWeather needs only its Gadgetbridge option switched on."
-                    if (ui.weatherReceivedAt == 0L) {
-                        Text("Nothing received yet. $setup", style = MaterialTheme.typography.bodySmall)
+                SectionCard(stringResource(R.string.rings_title)) {
+                    if (ui.rings.isEmpty()) {
+                        Text(stringResource(R.string.rings_none))
+                        Text(stringResource(R.string.rings_none_help), style = MaterialTheme.typography.bodySmall)
                     } else {
-                        Text(
-                            "Last report: ${ui.weatherLocation ?: "unnamed place"}, " +
-                                java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault())
-                                    .format(java.util.Date(ui.weatherReceivedAt)),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        if (System.currentTimeMillis() - ui.weatherReceivedAt > 6 * 3_600_000L) {
-                            Text(
-                                "No report for over six hours. Check the weather app still sends to RingLink. $setup",
-                                style = MaterialTheme.typography.bodySmall,
+                        ui.rings.forEach { ring ->
+                            val live = service.rings.firstOrNull { it.address == ring.address }
+                            RingRow(
+                                title = ui.ringAlias.takeIf { it.isNotBlank() } ?: ring.shortName,
+                                connected = live?.connected == true,
+                                battery = live?.battery,
+                                onCharger = live?.onCharger == true,
+                                canVibrate = ring.canVibrate,
+                                skinTemp = live?.skinTemp,
+                                info = live?.info?.summary(),
+                                caseLine = live?.let { caseLine(it) },
+                                worn = live?.worn == true,
+                                onRemove = { vm.removeRing(ring.address) },
                             )
                         }
+                        Text(service.status, style = MaterialTheme.typography.bodySmall)
+                        // Dwa rzędy po dwa przyciski: przy trzech w jednym rzędzie polskie
+                        // słowa łamały się w pionie („Połą / cz").
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(onClick = { vm.connect() }, Modifier.weight(1f)) { Text(stringResource(R.string.action_connect)) }
+                            Button(
+                                onClick = { vm.syncNow() },
+                                enabled = !service.syncing,
+                                modifier = Modifier.weight(1f),
+                            ) { Text(stringResource(R.string.action_sync)) }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(onClick = { vm.testBuzz() }, Modifier.weight(1f)) { Text(stringResource(R.string.action_buzz)) }
+                            OutlinedButton(onClick = { vm.findRing() }, Modifier.weight(1f)) { Text(stringResource(R.string.action_find)) }
+                        }
+                    }
+
+                    Text(stringResource(R.string.ring_add), style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(
+                        value = ui.ringAlias,
+                        onValueChange = { vm.setRingAlias(null, it) },
+                        label = { Text(stringResource(R.string.ring_name_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    ui.candidates.forEach { candidate ->
+                        OutlinedButton(onClick = { vm.addRing(candidate) }, Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.ring_paired, candidate.name))
+                        }
+                    }
+                    ui.discovered.forEach { found ->
+                        OutlinedButton(onClick = { vm.addDiscovered(found) }, Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.ring_found, found.name, found.rssi.toString()))
+                        }
+                    }
+                    if (ui.scanning) {
+                        Text(stringResource(R.string.scan_searching), style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { vm.stopScan() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_stop)) }
+                    } else {
+                        OutlinedButton(onClick = { vm.startScan() }, Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.scan_start))
+                        }
                     }
                 }
-            }
 
-            SectionCard("Kontrola") {
-                ToggleRow("Okresowe potwierdzenie", ui.watchEnabled, vm::setWatchEnabled)
-                Text(
-                    "Asks you to confirm you are alright at intervals, with an alarm that sounds " +
-                        "through silent mode and buzzes the ring. An unanswered check-in escalates " +
-                        "and keeps asking — silence is the signal, since an illness that clouds " +
-                        "judgement is exactly when you would not raise the alarm yourself.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                ui.daysSinceExposure?.let { Text("Day $it since the recorded exposure.") }
-                if (ui.checkInPending) {
-                    Button(onClick = { vm.acknowledgeCheckIn() }, Modifier.fillMaxWidth()) {
-                        Text("W porządku")
+                SectionCard(stringResource(R.string.measure_title)) {
+                    val live = service.measuring
+                    if (live != null) {
+                        Text(
+                            live.latest?.let { "$it${if (live.mode == LiveMode.SPO2) " %" else " bpm"}" } ?: "…",
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                        Text(
+                            stringResource(
+                                R.string.measure_progress,
+                                modeName(live.mode), live.ringName, live.elapsedSeconds.toString(),
+                                LiveMeasurement.DEFAULT_DURATION_SECONDS.toString(),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        LinearProgressIndicator(
+                            progress = { live.elapsedSeconds.toFloat() / LiveMeasurement.DEFAULT_DURATION_SECONDS },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        service.lastMeasurement?.let { last ->
+                            val unit = if (last.mode == LiveMode.SPO2) "%" else " bpm"
+                            Text(stringResource(R.string.measure_last, modeName(last.mode), last.value.toString(), unit))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { vm.measureHeartRate() }) { Text(stringResource(R.string.measure_heart_rate)) }
+                            Button(onClick = { vm.measureSpo2() }) { Text(stringResource(R.string.measure_spo2)) }
+                        }
+                        Text(
+                            stringResource(R.string.measure_note, LiveMeasurement.DEFAULT_DURATION_SECONDS.toString()),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    OutlinedButton(onClick = { vm.findRing() }, Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.find_ring))
+                    }
+                    Text(stringResource(R.string.find_note), style = MaterialTheme.typography.bodySmall)
+                }
+
+                SectionCard(stringResource(R.string.coffee_title)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CoffeeLog.DOSES_MG.forEach { dose ->
+                            val label = "$dose mg"
+                            if (dose == CoffeeLog.DEFAULT_DOSE_MG) {
+                                Button(onClick = { vm.logCoffee(dose) }, Modifier.weight(1f)) { Text(label) }
+                            } else {
+                                OutlinedButton(onClick = { vm.logCoffee(dose) }, Modifier.weight(1f)) { Text(label) }
+                            }
+                        }
+                    }
+                    Text(stringResource(R.string.coffee_note), style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(
+                        onClick = { vm.undoCoffee() },
+                        enabled = ui.lastCoffeeAt > 0,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.coffee_undo)) }
+                }
+
+                SectionCard(stringResource(R.string.data_title)) {
+                    Text(pluralStringResource(R.plurals.data_stored, ui.storedEpochs, ui.storedEpochs))
+                    Text(pluralStringResource(R.plurals.data_pending, ui.pendingExport, ui.pendingExport))
+                    if (service.lastSyncAt > 0) {
+                        Text(
+                            stringResource(
+                                R.string.data_last_sync,
+                                DateFormat.getDateTimeInstance().format(Date(service.lastSyncAt)),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Text(stringResource(R.string.data_note), style = MaterialTheme.typography.bodySmall)
+                }
+
+                SectionCard(stringResource(R.string.server_title)) {
+                    OutlinedTextField(
+                        value = ui.uploadEndpoint,
+                        onValueChange = vm::setUploadEndpoint,
+                        label = { Text(stringResource(R.string.server_endpoint_label)) },
+                        placeholder = { Text("http://192.168.1.10:8100") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = ui.uploadToken,
+                        onValueChange = vm::setUploadToken,
+                        label = { Text(stringResource(R.string.server_token_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(onClick = { vm.testConnection() }) { Text(stringResource(R.string.server_test)) }
+                        OutlinedButton(onClick = { vm.uploadNow() }) { Text(stringResource(R.string.server_upload_now)) }
+                    }
+                    ui.serverStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    Text(stringResource(R.string.server_note), style = MaterialTheme.typography.bodySmall)
+                }
+
+                SectionCard(stringResource(R.string.live_hr_title)) {
+                    ToggleRow(stringResource(R.string.live_hr_background), ui.autoHrEnabled, vm::setAutoHr)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.live_hr_interval, intervalLabel(ui.autoHrSeconds)), Modifier.weight(1f))
+                        OutlinedButton(
+                            onClick = { vm.setAutoHrSeconds(ui.autoHrSeconds - 30) },
+                            enabled = ui.autoHrSeconds > 30,
+                        ) { Text("−") }
+                        OutlinedButton(
+                            onClick = { vm.setAutoHrSeconds(ui.autoHrSeconds + 30) },
+                            enabled = ui.autoHrSeconds < 7200,
+                        ) { Text("+") }
+                    }
+                    Text(stringResource(R.string.live_hr_note), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.live_mode_title), style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { vm.startLive(5) }) { Text("5 min") }
+                        OutlinedButton(onClick = { vm.startLive(15) }) { Text("15 min") }
+                        OutlinedButton(onClick = { vm.stopLive() }) { Text(stringResource(R.string.action_stop)) }
+                    }
+                    OutlinedButton(onClick = { vm.requestBatteryExemption() }, Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.battery_opt_out))
+                    }
+                    Text(stringResource(R.string.battery_note), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.live_mode_note), style = MaterialTheme.typography.bodySmall)
+                }
+
+                SectionCard(stringResource(R.string.hc_title)) {
+                    when {
+                        !ui.healthConnectAvailable -> Text(stringResource(R.string.hc_unavailable))
+                        ui.healthConnectGranted -> Text(stringResource(R.string.hc_connected))
+                        else -> {
+                            Text(stringResource(R.string.hc_permission_needed))
+                            Button(onClick = { healthPermissions.launch(vm.exporter.permissions) }) {
+                                Text(stringResource(R.string.hc_grant))
+                            }
+                        }
+                    }
+                    ToggleRow(stringResource(R.string.hc_export), ui.exportToHealthConnect, vm::setExport)
+                    ToggleRow(stringResource(R.string.hc_estimate_sleep), ui.estimateSleep, vm::setEstimateSleep)
+                    Text(stringResource(R.string.hc_note), style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { vm.reExport() }, Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.hc_reexport))
+                    }
+                    OutlinedButton(
+                        onClick = { exportCsv.launch("ringlink-${System.currentTimeMillis() / 1000}.csv") },
+                        Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.hc_export_csv)) }
+                    ui.exportMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    Text(stringResource(R.string.hc_csv_note_1), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.hc_csv_note_2), style = MaterialTheme.typography.bodySmall)
+                }
+
+                SectionCard(stringResource(R.string.backup_title)) {
+                    val b = ui.backup
+                    val job by vm.backupJob.collectAsState()
+                    Text(stringResource(R.string.backup_note), style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { backupTo.launch(BackupRotation.manualNameFor(System.currentTimeMillis())) },
+                            enabled = !job.busy,
+                        ) { Text(stringResource(R.string.backup_now)) }
+                        OutlinedButton(
+                            onClick = { restoreFrom.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                            enabled = !job.busy,
+                        ) { Text(stringResource(R.string.backup_restore)) }
+                    }
+                    Text(stringResource(R.string.backup_merge_note), style = MaterialTheme.typography.bodySmall)
+
+                    ToggleRow(stringResource(R.string.backup_auto), b.autoEnabled, vm::setAutoBackup)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            when {
+                                b.folderName == null -> stringResource(R.string.backup_no_folder)
+                                !b.folderReachable -> stringResource(R.string.backup_folder_unreachable, b.folderName ?: "")
+                                else -> stringResource(R.string.backup_folder, b.folderName ?: "")
+                            },
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        OutlinedButton(onClick = { backupFolder.launch(null) }) { Text(stringResource(R.string.backup_choose)) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.backup_keep, b.keep.toString()), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        OutlinedButton(onClick = { vm.setBackupKeep(b.keep - 1) }, enabled = b.keep > 1) { Text("−") }
+                        OutlinedButton(onClick = { vm.setBackupKeep(b.keep + 1) }) { Text("+") }
+                    }
+                    when {
+                        b.autoEnabled && b.folderName == null ->
+                            Text(stringResource(R.string.backup_choose_hint), style = MaterialTheme.typography.bodySmall)
+                        b.lastAt > 0 ->
+                            Text(
+                                stringResource(R.string.backup_last, ago(b.lastAt), b.lastResult ?: ""),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                    }
+                    OutlinedButton(
+                        onClick = { vm.backupToFolderNow() },
+                        enabled = !job.busy && b.folderName != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.backup_to_folder_now)) }
+                    Text(stringResource(R.string.backup_folder_note), style = MaterialTheme.typography.bodySmall)
+                    job.message?.let { msg ->
+                        Text(msg, style = MaterialTheme.typography.bodyMedium)
+                        if (msg == stringResource(R.string.job_restore_interrupted)) {
+                            TextButton(onClick = vm::dismissBackupNotice) { Text(stringResource(R.string.got_it)) }
+                        }
+                    }
+                    job.pending?.let { p ->
+                        RestoreDialog(p, onConfirm = vm::confirmRestore, onCancel = vm::cancelRestore)
                     }
                 }
-                OutlinedButton(onClick = { vm.testAlarm() }, Modifier.fillMaxWidth()) {
-                    Text("Przetestuj alarm")
-                }
-                Text(
-                    "This is a prompt, not a safety net: it cannot call anyone for you.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
 
-            SectionCard("Uprawnienia") {
-                Button(onClick = { runtimePermissions.launch(requiredPermissions()) }, Modifier.fillMaxWidth()) {
-                    Text("Nadaj uprawnienia BT, telefonu i powiadomień")
+                SectionCard(stringResource(R.string.buzz_title)) {
+                    ToggleRow(stringResource(R.string.buzz_notifications), ui.buzzOnNotifications, vm::setBuzzOnNotifications)
+                    ToggleRow(stringResource(R.string.buzz_calls), ui.buzzOnCalls, vm::setBuzzOnCalls)
+                    if (!ui.notificationAccess) {
+                        Text(stringResource(R.string.buzz_access_note), style = MaterialTheme.typography.bodySmall)
+                        val context = LocalContext.current
+                        OutlinedButton(onClick = {
+                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        }) { Text(stringResource(R.string.buzz_access_button)) }
+                    }
                 }
-                OutlinedButton(onClick = { vm.refresh() }, Modifier.fillMaxWidth()) { Text("Odśwież") }
-            }
+
+                SectionCard(stringResource(R.string.weather_title)) {
+                    ToggleRow(stringResource(R.string.weather_toggle), ui.weatherEnabled, vm::setWeatherEnabled)
+                    Text(stringResource(R.string.weather_note), style = MaterialTheme.typography.bodySmall)
+                    if (ui.weatherEnabled) {
+                        val setup = stringResource(R.string.weather_setup)
+                        if (ui.weatherReceivedAt == 0L) {
+                            Text(stringResource(R.string.weather_nothing, setup), style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            Text(
+                                stringResource(
+                                    R.string.weather_last,
+                                    ui.weatherLocation ?: stringResource(R.string.weather_unnamed_place),
+                                    java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault())
+                                        .format(java.util.Date(ui.weatherReceivedAt)),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            if (System.currentTimeMillis() - ui.weatherReceivedAt > 6 * 3_600_000L) {
+                                Text(stringResource(R.string.weather_stale, setup), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+
+                SectionCard(stringResource(R.string.watch_title)) {
+                    ToggleRow(stringResource(R.string.watch_toggle), ui.watchEnabled, vm::setWatchEnabled)
+                    Text(stringResource(R.string.watch_note), style = MaterialTheme.typography.bodySmall)
+                    ui.daysSinceExposure?.let { Text(stringResource(R.string.watch_day, it.toString())) }
+                    if (ui.checkInPending) {
+                        Button(onClick = { vm.acknowledgeCheckIn() }, Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.watch_im_fine))
+                        }
+                    }
+                    OutlinedButton(onClick = { vm.testAlarm() }, Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.watch_test_alarm))
+                    }
+                    Text(stringResource(R.string.watch_not_safety_net), style = MaterialTheme.typography.bodySmall)
+                }
+
+                SectionCard(stringResource(R.string.permissions_title)) {
+                    Button(onClick = { runtimePermissions.launch(requiredPermissions()) }, Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.permissions_button))
+                    }
+                    OutlinedButton(onClick = { vm.refresh() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_refresh)) }
+                }
             }
         }
     }
 }
+
+/** Name of what a measurement reads, in the language of the phone. */
+@Composable
+private fun modeName(mode: LiveMode): String =
+    stringResource(if (mode == LiveMode.SPO2) R.string.measure_spo2 else R.string.measure_heart_rate)
 
 /**
  * One ring: whether it is reachable, its charge, and whether it is sitting in a charger.
@@ -605,6 +525,7 @@ private fun RingRow(
     worn: Boolean,
     onRemove: () -> Unit,
 ) {
+    val res = LocalContext.current.resources
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -613,21 +534,24 @@ private fun RingRow(
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             val charge = battery?.let { "$it%" } ?: "—"
+            // Nie zgadujemy „na palcu": pierścień może być połączony i leżeć na biurku.
             val where = when {
-                !connected -> "brak połączenia"
-                onCharger -> "ładuje się"
-                battery == null -> "połączony"
-                worn -> "na palcu"
-                // Nie zgadujemy „na palcu": pierścień może być połączony i leżeć na biurku.
-                else -> "zdjęty"
+                !connected -> R.string.ring_no_connection
+                onCharger -> R.string.ring_charging
+                battery == null -> R.string.ring_connected
+                worn -> R.string.ring_worn
+                else -> R.string.ring_off_finger
             }
-            val motor = if (canVibrate) "" else " · brak silnika, sygnalizuje LED"
-            val temp = skinTemp?.let { " · %.1f °C".format(it) } ?: ""
-            Text("$charge · $where$temp$motor", style = MaterialTheme.typography.bodySmall)
+            val motor = if (canVibrate) "" else res.getString(R.string.ring_no_motor)
+            val temp = skinTemp?.let { res.getString(R.string.ring_skin_temp, "%.1f".format(it)) } ?: ""
+            Text(
+                "$charge · ${res.getString(where)}$temp$motor",
+                style = MaterialTheme.typography.bodySmall,
+            )
             caseLine?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             info?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
-        OutlinedButton(onClick = onRemove) { Text("Zapomnij") }
+        OutlinedButton(onClick = onRemove) { Text(stringResource(R.string.ring_forget)) }
     }
 }
 
@@ -646,34 +570,33 @@ private fun TodayCard(vm: MainViewModel) {
 
     LaunchedEffect(Unit) { vm.refreshToday() }
 
-    SectionCard("Dzisiaj") {
+    SectionCard(stringResource(R.string.today_title)) {
         val goal = ui.stepGoal
-        Text("$steps kroków", style = MaterialTheme.typography.headlineSmall)
+        // Poprawna odmiana: 1 krok, 2 kroki, 5 kroków.
+        Text(pluralStringResource(R.plurals.today_steps, steps, steps), style = MaterialTheme.typography.headlineSmall)
         LinearProgressIndicator(
             progress = { if (goal > 0) (steps.toFloat() / goal).coerceIn(0f, 1f) else 0f },
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            if (steps >= goal) "Cel $goal osiągnięty" else "Do celu brakuje ${goal - steps} z $goal",
+            if (steps >= goal) stringResource(R.string.today_goal_reached, goal.toString())
+            else stringResource(R.string.today_goal_remaining, (goal - steps).toString(), goal.toString()),
             style = MaterialTheme.typography.bodySmall,
         )
         resting?.let {
-            Text("Tętno spoczynkowe  $it bpm", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.today_resting_hr, it.toString()), style = MaterialTheme.typography.bodyMedium)
         }
         if (ui.weatherEnabled) {
             outdoor?.let {
+                val temperature = "%.0f".format(it.tempC)
                 Text(
-                    "Na zewnątrz  ${"%.0f".format(it.tempC)} °C" + (ui.weatherLocation?.let { place -> " · $place" } ?: ""),
+                    ui.weatherLocation?.let { place -> stringResource(R.string.today_outside_place, temperature, place) }
+                        ?: stringResource(R.string.today_outside, temperature),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
-        Text(
-            "Kroki liczone są tylko wtedy, gdy telefon jest połączony z pierścieniem: " +
-                "pierścień zlicza je kwadransami i nie oddaje historii kroków, więc kwadransa, " +
-                "którego nikt nie usłyszał, nie da się odzyskać.",
-            style = MaterialTheme.typography.bodySmall,
-        )
+        Text(stringResource(R.string.today_steps_note), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -684,55 +607,59 @@ private fun TodayCard(vm: MainViewModel) {
  * the case was last time rather than going blank — that is exactly when it matters, because the
  * next charge depends on it.
  */
+@Composable
 private fun caseLine(ring: RingService.RingState): String? {
+    val res = LocalContext.current.resources
     val live = ring.caseBattery
     if (live != null) {
-        return "Charging case $live%" + if (ring.caseCharging) " · plugged in" else ""
+        val text = res.getString(R.string.case_live, live.toString())
+        return if (ring.caseCharging) res.getString(R.string.case_live_plugged, text) else text
     }
     val last = ring.caseLastPercent ?: return null
-    val at = ring.caseLastSeenAt ?: return "Charging case was $last%"
-    return "Charging case was $last% · ${ago(at)}"
+    val seen = ring.caseLastSeenAt ?: return res.getString(R.string.case_last_seen_plain, last.toString())
+    return res.getString(R.string.case_last_seen, last.toString(), ago(seen))
 }
 
+@Composable
 private fun ago(millis: Long): String {
+    val res = LocalContext.current.resources
     val minutes = (System.currentTimeMillis() - millis) / 60_000
     return when {
-        minutes < 1 -> "just now"
-        minutes < 60 -> "$minutes min ago"
-        minutes < 48 * 60 -> "${minutes / 60} h ago"
-        else -> "${minutes / (24 * 60)} days ago"
+        minutes < 1 -> res.getString(R.string.ago_now)
+        minutes < 60 -> res.getString(R.string.ago_minutes, minutes.toString())
+        minutes < 48 * 60 -> res.getString(R.string.ago_hours, (minutes / 60).toString())
+        else -> res.getString(R.string.ago_days, (minutes / (24 * 60)).toString())
     }
 }
 
 /** What a backup holds, shown before anything is touched. */
 @Composable
 private fun RestoreDialog(p: PendingRestore, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val res = LocalContext.current.resources
     val made = remember(p.createdAt) {
         java.text.SimpleDateFormat("d MMM yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(p.createdAt))
     }
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(if (p.problems.isEmpty()) "Restore this backup?" else "Cannot restore") },
+        title = { Text(stringResource(if (p.problems.isEmpty()) R.string.restore_title else R.string.restore_cannot)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Made $made")
-                if (p.rings.isNotEmpty()) Text("Rings: ${p.rings.joinToString(", ")}")
-                Text("${p.epochs} epochs, ${p.readings} device readings")
+                Text(stringResource(R.string.restore_made, made))
+                if (p.rings.isNotEmpty()) Text(stringResource(R.string.restore_rings, p.rings.joinToString(", ")))
+                Text(stringResource(R.string.restore_contents, p.epochs.toString(), p.readings.toString()))
                 if (p.problems.isEmpty()) {
-                    Text(
-                        "It will be merged into what is here: anything missing is added, nothing " +
-                            "already here is changed.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Text(stringResource(R.string.restore_merge_note), style = MaterialTheme.typography.bodySmall)
                 } else {
                     p.problems.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
             }
         },
         confirmButton = {
-            if (p.problems.isEmpty()) TextButton(onClick = onConfirm) { Text("Merge into this phone") }
+            if (p.problems.isEmpty()) {
+                TextButton(onClick = onConfirm) { Text(stringResource(R.string.restore_merge_button)) }
+            }
         },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -767,7 +694,7 @@ private fun requiredPermissions(): Array<String> = buildList {
     add(Manifest.permission.READ_PHONE_STATE)
 }.toTypedArray()
 
-/** „150" → „2,5 min", „180" → „3 min" — czytelniej niż sekundy. */
+/** „150" → „2,5 min", „180" → „3 min" — czytelniej niż sekundy; separator dziesiętny jak w języku telefonu. */
 private fun intervalLabel(seconds: Int): String =
     if (seconds % 60 == 0) "${seconds / 60} min"
-    else String.format(java.util.Locale.US, "%.1f min", seconds / 60.0).replace('.', ',')
+    else String.format(java.util.Locale.getDefault(), "%.1f min", seconds / 60.0)

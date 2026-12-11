@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Opisy widżetu w selektorze launchera i dla czytników ekranu -->
+    <string name="widget_description">Pierścienie i ich etui ładujące: naładowanie, ładowanie, noszenie</string>
+    <string name="widget_refresh">Poproś pierścienie o stan teraz</string>
+    <string name="widget_chart_hr">Tętno z ostatnich godzin</string>
+    <string name="widget_chart_sleep">Sen z ostatnich siedmiu nocy</string>
+    <string name="widget_chart_hrv">Zmienna rytmu tętna z ostatnich godzin</string>
+    <string name="widget_chart_stress">Wynik stresu z ostatnich godzin</string>
+    <string name="widget_chart_other">Kroki albo saturacja z ostatnich godzin</string>
+    <string name="widget_chart_spo2">Saturacja z ostatnich godzin</string>
+    <string name="widget_chart_rr">Częstość oddechów z ostatnich godzin</string>
+    <string name="widget_chart_steps">Kroki z ostatnich godzin</string>
+
+    <string name="tab_status">Status</string>
+    <string name="tab_heart_rate">Tętno</string>
+    <string name="tab_hrv">HRV</string>
+    <string name="tab_spo2">SpO₂</string>
+    <string name="tab_sleep">Sen</string>
+    <string name="tab_steps">Kroki</string>
+    <string name="tab_history">Historia</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_cancel">Anuluj</string>
+    <string name="action_refresh">Odśwież</string>
+    <string name="window_day">24 h</string>
+    <string name="window_week">7 dni</string>
+    <string name="window_month">30 dni</string>
+
+    <!-- Status: dzisiaj -->
+    <string name="today_title">Dzisiaj</string>
+    <plurals name="today_steps">
+        <item quantity="one">%d krok</item>
+        <item quantity="few">%d kroki</item>
+        <item quantity="many">%d kroków</item>
+        <item quantity="other">%d kroków</item>
+    </plurals>
+    <string name="today_goal_reached">Cel %s osiągnięty</string>
+    <string name="today_goal_remaining">Do celu brakuje %1$s z %2$s</string>
+    <string name="today_resting_hr">Tętno spoczynkowe&#160;&#160;%s bpm</string>
+    <string name="today_outside">Na zewnątrz&#160;&#160;%s °C</string>
+    <string name="today_outside_place">Na zewnątrz&#160;&#160;%1$s °C · %2$s</string>
+    <string name="today_steps_note">Kroki liczone są tylko wtedy, gdy telefon jest połączony z pierścieniem: pierścień zlicza je kwadransami i nie oddaje historii kroków, więc kwadransa, którego nikt nie usłyszał, nie da się odzyskać.</string>
+
+    <!-- Status: pierścienie -->
+    <string name="rings_title">Pierścienie</string>
+    <string name="rings_none">Nie ma jeszcze żadnego pierścienia.</string>
+    <string name="rings_none_help">Poniżej pojawiają się pierścienie już sparowane z tym telefonem — parowanie jest wspólne dla aplikacji, więc nie ma czego szukać.</string>
+    <string name="ring_no_connection">brak połączenia</string>
+    <string name="ring_charging">ładuje się</string>
+    <string name="ring_connected">połączony</string>
+    <string name="ring_worn">na palcu</string>
+    <string name="ring_off_finger">zdjęty</string>
+    <string name="ring_no_motor">&#160;&#160;· brak silnika, sygnalizuje LED</string>
+    <string name="ring_skin_temp">&#160;&#160;· %s °C</string>
+    <string name="ring_forget">Zapomnij</string>
+    <string name="ring_add">Dodaj pierścień</string>
+    <string name="ring_name_label">Nazwa pierścienia (np. FRODO)</string>
+    <string name="ring_paired">(sparowany)</string>
+    <string name="ring_found">%1$s&#160;&#160;(%2$s dBm)</string>
+    <string name="scan_searching">Szukam… zdejmij pierścień z ładowarki i trzymaj go blisko telefonu.</string>
+    <string name="scan_start">Szukaj nowego pierścienia</string>
+    <string name="action_connect">Połącz</string>
+    <string name="action_sync">Synchronizuj</string>
+    <string name="action_buzz">Wibruj</string>
+    <string name="action_find">Znajdź</string>
+    <string name="case_live">Etui %s%%</string>
+    <string name="case_live_plugged">%1$s · podłączone</string>
+    <string name="case_last_seen">Etui było %1$s%% · %2$s</string>
+    <string name="case_last_seen_plain">Etui było %s%%</string>
+    <string name="ago_now">teraz</string>
+    <string name="ago_minutes">%s min temu</string>
+    <string name="ago_hours">%s godz. temu</string>
+    <string name="ago_days">%s dni temu</string>
+
+    <!-- Status: zmierz teraz -->
+    <string name="measure_title">Zmierz teraz</string>
+    <string name="measure_heart_rate">Tętno</string>
+    <string name="measure_spo2">Saturacja</string>
+    <string name="measure_progress">%1$s na pierścieniu %2$s · %3$s z %4$s</string>
+    <string name="measure_last">Ostatni pomiar: %1$s %2$s%3$s</string>
+    <string name="measure_note">Trwa około %s s. Pierścień ma przylegać do palca, a dłoń być nieruchoma — czujnik potrzebuje kilku sekund, więc odczyt zmienia się, zanim się ustabilizuje.</string>
+    <string name="find_ring">Znajdź pierścień</string>
+    <string name="find_note">Włącza światło lokalizatora (i wibracje, jeśli pierścień ma silnik) na kilka sekund.</string>
+
+    <!-- Status: kawa -->
+    <string name="coffee_title">Kawa</string>
+    <string name="coffee_undo">Cofnij ostatnią kawę</string>
+    <string name="coffee_note">Zapisuje czas wypicia kawy i wysyła go na serwer do liczenia okna kawowego. 40 mg to słaba kawa albo herbata, 80 mg zwykła kawa, 130 mg podwójne espresso. Wpis trafia najpierw do lokalnego bufora, więc nie ginie bez sieci.</string>
+    <string name="coffee_logged">Kawa zapisana (%s mg)</string>
+    <string name="coffee_undone">Ostatnia kawa cofnięta</string>
+    <string name="coffee_nothing_to_undo">Nie ma kawy do cofnięcia</string>
+    <string name="coffee_undo_offline">Brak połączenia z serwerem — kawa nie została cofnięta</string>
+
+    <!-- Status: dane -->
+    <string name="data_title">Dane</string>
+    <plurals name="data_stored">
+        <item quantity="one">%d rekord przechowywany lokalnie</item>
+        <item quantity="few">%d rekordy przechowywane lokalnie</item>
+        <item quantity="many">%d rekordów przechowywanych lokalnie</item>
+        <item quantity="other">%d rekordów przechowywanych lokalnie</item>
+    </plurals>
+    <plurals name="data_pending">
+        <item quantity="one">%d czeka na eksport</item>
+        <item quantity="few">%d czekają na eksport</item>
+        <item quantity="many">%d czeka na eksport</item>
+        <item quantity="other">%d czeka na eksport</item>
+    </plurals>
+    <string name="data_last_sync">Ostatnia synchronizacja: %s</string>
+    <string name="data_note">Historia na pierścieniu jest kasowana przy odczycie — pierścień usuwa każdą stronę po potwierdzeniu, dlatego najpierw wszystko trafia tutaj, a dopiero potem jest eksportowane.</string>
+
+    <!-- Status: serwer -->
+    <string name="server_title">Serwer (Frodo)</string>
+    <string name="server_endpoint_label">Adres endpointu</string>
+    <string name="server_token_label">Token</string>
+    <string name="server_test">Test połączenia</string>
+    <string name="server_upload_now">Wyślij teraz</string>
+    <string name="server_note">Codzienny upload danych (POST /ingest) na Twój serwer. Adres i token zapisują się lokalnie; dane nie trafiają nigdzie indziej.</string>
+    <string name="server_setup_needed">Ustaw adres endpointu i token</string>
+    <string name="server_connecting">Łączę…</string>
+    <string name="server_upload_scheduled">Upload zaplanowany…</string>
+    <string name="ping_unauthorized">Błędny token (401)</string>
+    <string name="ping_http">HTTP %s</string>
+    <string name="ping_no_connection">Brak połączenia: %s</string>
+
+    <!-- Status: tętno na żywo -->
+    <string name="live_hr_title">Tętno na żywo</string>
+    <string name="live_hr_background">Mierz w tle</string>
+    <string name="live_hr_interval">Co %s</string>
+    <string name="live_hr_note">2,5 min to fabryczny interwał: tyle pierścień sam mierzy tętno do epok. Krótszy interwał to świeższe dane, ale większe zużycie baterii. Pierścień na ładowarce nie jest mierzony, a pomiar trwa około 30 s. W godzinach ciszy (22:00–7:00) pomiar nie działa — nocą pierścień sam mierzy tętno do epok snu.</string>
+    <string name="live_mode_title">Tryb live</string>
+    <string name="battery_opt_out">Wyłącz optymalizację baterii</string>
+    <string name="battery_note">Huawei i podobne ROM-y usypiają usługi w tle — wtedy tętno na widżecie przestaje się odświeżać, a noc może się nie zsynchronizować. Wyłączenie optymalizacji baterii dla RingLink temu zapobiega.</string>
+    <string name="battery_already_off">Optymalizacja baterii już wyłączona</string>
+    <string name="live_mode_note">Tryb live mierzy puls co około 2 s — to granica samego pierścienia i nie da się jej przekroczyć. Działa sesjami po 30 s z krótkimi przerwami, ponieważ pomiar zajmuje łącze: kroki i wibracje przy powiadomieniach stoją, gdy trwa. Ciągłe mierzenie szybko rozładowuje pierścień, więc używaj go do treningu albo sprawdzenia, a nie na cały dzień.</string>
+
+    <!-- Status: Health Connect -->
+    <string name="hc_title">Health Connect</string>
+    <string name="hc_unavailable">Niedostępne na tym urządzeniu.</string>
+    <string name="hc_connected">Połączono — tętno, HRV, SpO₂, częstość oddechów, temperatura skóry, kroki i szacowany sen.</string>
+    <string name="hc_permission_needed">Wymagane uprawnienie do zapisu danych z pierścienia.</string>
+    <string name="hc_grant">Nadaj</string>
+    <string name="hc_export">Eksportuj do Health Connect</string>
+    <string name="hc_estimate_sleep">Szacuj sen</string>
+    <string name="hc_note">Pierścień nie raportuje snu, więc jest on wyliczany z bezruchu i spadku tętna — to dobra estymata, nie pomiar.</string>
+    <string name="hc_reexport">Eksportuj wszystko ponownie</string>
+    <string name="hc_export_csv">Eksportuj dane do CSV</string>
+    <plurals name="csv_rows_exported">
+        <item quantity="one">Wyeksportowano %d wiersz</item>
+        <item quantity="few">Wyeksportowano %d wiersze</item>
+        <item quantity="many">Wyeksportowano %d wierszy</item>
+        <item quantity="other">Wyeksportowano %d wierszy</item>
+    </plurals>
+    <string name="csv_export_failed">Eksport nie powiódł się</string>
+    <string name="hc_csv_note_1">Wszystko, co przechowuje aplikacja, z surowym licznikiem pierścienia przy każdym odczycie obok znacznika czasu — dzięki temu plik da się poprawić, gdyby kotwica czasu się kiedyś zmieniła.</string>
+    <string name="hc_csv_note_2">Przepisuje wszystkie przechowywane odczyty z ich obecnymi znacznikami czasu — użyj po korekcie zegara albo po przyznaniu uprawnień.</string>
+
+    <!-- Status: kopie zapasowe -->
+    <string name="backup_title">Kopie zapasowe</string>
+    <string name="backup_note">Ten telefon przechowuje jedyną pełną kopię tego, co zarejestrowały pierścienie: odczyt historii z pierścienia kasuje ją na nim, a Health Connect dostaje tylko dane pochodne. Kopia zachowuje każdy odczyt i Twoje ustawienia w jednym pliku.</string>
+    <string name="backup_now">Kopia teraz</string>
+    <string name="backup_restore">Przywróć…</string>
+    <string name="backup_merge_note">Przywracanie łączy dane: odczyty są tylko dodawane, nigdy zastępowane, więc przywrócenie starej kopii nie może usunąć niczego, co zarejestrowano od tego czasu.</string>
+    <string name="backup_auto">Automatyczna kopia codziennie</string>
+    <string name="backup_no_folder">Nie wybrano folderu</string>
+    <string name="backup_folder_unreachable">Folder %s — już niedostępny</string>
+    <string name="backup_folder">Folder: %s</string>
+    <string name="backup_choose">Wybierz</string>
+    <string name="backup_keep">Zachowuj ostatnie: %s</string>
+    <string name="backup_choose_hint">Wybierz folder, aby zacząć tworzyć kopie.</string>
+    <string name="backup_last">Ostatnia automatyczna kopia %1$s · %2$s</string>
+    <string name="backup_to_folder_now">Kopia do folderu teraz</string>
+    <string name="backup_folder_note">Wybierz dowolny folder oferowany przez selektor plików — folder w chmurze, taki jak Drive czy Nextcloud, trzyma kopie poza telefonem. Kopie nie są szyfrowane: zawierają Twoje dane zdrowotne, więc trzymaj je w prywatnym miejscu.</string>
+    <string name="got_it">Rozumiem</string>
+    <string name="restore_title">Przywrócić tę kopię?</string>
+    <string name="restore_cannot">Nie można przywrócić</string>
+    <string name="restore_made">Utworzono %s</string>
+    <string name="restore_rings">Pierścienie: %s</string>
+    <string name="restore_contents">Epoki: %1$d, odczyty urządzenia: %2$d</string>
+    <string name="restore_merge_note">Zostanie połączona z danymi na tym telefonie: brakujące elementy zostaną dodane, a to, co już tu jest, nie zmieni się.</string>
+    <string name="restore_merge_button">Połącz z danymi na tym telefonie</string>
+
+    <!-- Status: wibracje, pogoda, kontrola, uprawnienia -->
+    <string name="buzz_title">Wibracje pierścienia</string>
+    <string name="buzz_notifications">Przy powiadomieniach</string>
+    <string name="buzz_calls">Przy połączeniach</string>
+    <string name="buzz_access_note">Dostęp do powiadomień jest wyłączony, więc powiadomienia nie mogą wibrować pierścieniem.</string>
+    <string name="buzz_access_button">Włącz dostęp do powiadomień</string>
+    <string name="weather_title">Pogoda</string>
+    <string name="weather_toggle">Pogoda z aplikacji pogodowej</string>
+    <string name="weather_note">Odróżnia pierścień zostawiony na zimnie od zimnego palca na spacerze. RingLink pozostaje offline: pogodę pobiera aplikacja pogodowa i przekazuje ją wewnątrz telefonu.</string>
+    <string name="weather_setup">Zainstaluj Breezy Weather (F-Droid) i dodaj swoje miasto, a potem w Breezy: Ustawienia → Moduły zewnętrzne → Udostępnianie danych → Wysyłaj dane Gadgetbridge i zaznacz RingLink. QuickWeather wymaga tylko włączenia opcji Gadgetbridge.</string>
+    <string name="weather_nothing">Jeszcze nic nie odebrano. %s</string>
+    <string name="weather_last">Ostatni raport: %1$s, %2$s</string>
+    <string name="weather_unnamed_place">miejsce bez nazwy</string>
+    <string name="weather_stale">Brak raportu od ponad sześciu godzin. Sprawdź, czy aplikacja pogodowa nadal wysyła dane do RingLink. %s</string>
+    <string name="watch_title">Kontrola</string>
+    <string name="watch_toggle">Okresowe potwierdzenie</string>
+    <string name="watch_note">Co pewien czas prosi o potwierdzenie, że wszystko w porządku, z alarmem, który słychać mimo wyciszenia i który wibruje pierścieniem. Brak odpowiedzi nasila przypomnienia i nie ustaje — milczenie jest sygnałem, bo choroba, która zaciera osąd, to właśnie moment, w którym samemu nie podniósłbyś alarmu.</string>
+    <string name="watch_day">Dzień %d od zapisanej ekspozycji.</string>
+    <string name="watch_im_fine">W porządku</string>
+    <string name="watch_test_alarm">Przetestuj alarm</string>
+    <string name="watch_not_safety_net">To przypomnienie, a nie zabezpieczenie: nie zadzwoni po nikim za Ciebie.</string>
+    <string name="permissions_title">Uprawnienia</string>
+    <string name="permissions_button">Nadaj uprawnienia Bluetooth, telefonu i powiadomień</string>
+</resources>

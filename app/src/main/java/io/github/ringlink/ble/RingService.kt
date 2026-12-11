@@ -15,6 +15,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import io.github.ringlink.L
+import io.github.ringlink.R
 import io.github.ringlink.data.Ring
 import io.github.ringlink.data.RingDatabase
 import io.github.ringlink.data.StepStore
@@ -113,6 +114,7 @@ class RingService : Service() {
             }
         }
     }
+    private val noticeWords by lazy { ServiceNoticeText.Words.from(resources) }
     private val stepStore by lazy { StepStore(RingDatabase.get(this).dao(), settings) }
     private var callMonitor: CallMonitor? = null
     private var callAlertJob: Job? = null
@@ -138,7 +140,7 @@ class RingService : Service() {
         publishRings()
         // Po restarcie usługi stary komunikat (np. „No reading") nie ma już sensu —
         // dotyczył poprzedniego procesu i tylko mylił.
-        state.value = state.value.copy(measuring = null, status = "Łączę z pierścieniem…")
+        state.value = state.value.copy(measuring = null, status = getString(R.string.service_connecting))
         val phoneFilter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
@@ -307,11 +309,11 @@ class RingService : Service() {
             it.address != address && it.connected && (it.battery ?: 0) >= SWAP_READY_PERCENT
         }
         val text = if (spare != null) {
-            "Swap to ${spare.shortName} — it is at ${spare.battery}%."
+            getString(R.string.low_battery_swap, spare.shortName, (spare.battery ?: 0).toString())
         } else {
-            "Charge it soon — a flat ring records nothing, and that gap cannot be recovered."
+            getString(R.string.low_battery_charge)
         }
-        postRingNotice(KIND_LOW_BATTERY, address, "$ringName is at $percent%", text)
+        postRingNotice(KIND_LOW_BATTERY, address, getString(R.string.low_battery_title, ringName, percent.toString()), text)
     }
 
     /**
@@ -353,15 +355,15 @@ class RingService : Service() {
             when (event) {
                 is ChargerWatch.Event.RingCharged -> {
                     L.i("$name charged to ${event.battery}%")
-                    postRingNotice(KIND_CHARGED, address, "$name is charged", "Ready to swap onto your finger.")
+                    postRingNotice(KIND_CHARGED, address, getString(R.string.charged_title, name), getString(R.string.charged_text))
                 }
                 is ChargerWatch.Event.CaseLow -> {
                     L.i("$name's case is at ${event.casePercent}%")
                     postRingNotice(
                         KIND_CASE_LOW,
                         address,
-                        "$name's charging case is at ${event.casePercent}%",
-                        "Plug the case in — when it runs flat it cannot charge the ring.",
+                        getString(R.string.case_low_title, name, event.casePercent.toString()),
+                        getString(R.string.case_low_text),
                     )
                 }
             }
@@ -390,7 +392,7 @@ class RingService : Service() {
             nm.createNotificationChannel(
                 NotificationChannel(
                     BATTERY_CHANNEL_ID,
-                    "Ring battery and charger",
+                    getString(R.string.notice_channel_battery),
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ),
             )
@@ -741,7 +743,7 @@ class RingService : Service() {
                     measureNow(LiveMode.HEART_RATE, LIVE_CHUNK_SECONDS)
                     delay(LIVE_GAP_MS)
                 }
-                state.value = state.value.copy(status = "Live HR finished")
+                state.value = state.value.copy(status = getString(R.string.service_live_finished))
             } finally {
                 liveActive = false
             }
@@ -752,7 +754,7 @@ class RingService : Service() {
         liveJob?.cancel()
         liveJob = null
         liveActive = false
-        state.value = state.value.copy(measuring = null, status = "Live HR stopped")
+        state.value = state.value.copy(measuring = null, status = getString(R.string.service_live_stopped))
     }
 
     /**
@@ -878,7 +880,7 @@ class RingService : Service() {
                 L.d("sync skipped: a measurement has the link")
                 return@withLock
             }
-            state.value = state.value.copy(syncing = true, status = "Syncing…")
+            state.value = state.value.copy(syncing = true, status = getString(R.string.service_syncing))
             var total = 0
             try {
                 for (ring in settings.rings) {
@@ -894,7 +896,7 @@ class RingService : Service() {
                 settings.lastSyncAt = System.currentTimeMillis()
                 rederivePending()
                 state.value = state.value.copy(
-                    status = "Synced $total records",
+                    status = resources.getQuantityString(R.plurals.service_synced, total, total),
                     lastSyncAt = settings.lastSyncAt,
                 )
                 if (settings.exportToHealthConnect) {
@@ -1008,7 +1010,7 @@ class RingService : Service() {
         } ?: settings.rings.firstOrNull { clientFor(it.address).isConnected }
 
         if (ring == null) {
-            state.value = state.value.copy(measuring = null, status = "No ring connected")
+            state.value = state.value.copy(measuring = null, status = getString(R.string.service_no_ring))
             return
         }
         if (!measuring.tryLock()) {
@@ -1018,10 +1020,10 @@ class RingService : Service() {
         try {
             // A wake or sync has the link; two conversations on one channel would ruin both.
             if (syncing.isLocked) {
-                state.value = state.value.copy(status = "Waiting for the ring…")
+                state.value = state.value.copy(status = getString(R.string.service_waiting))
                 val free = withTimeoutOrNull(MEASURE_WAIT_MS) { syncing.withLock { true } }
                 if (free != true) {
-                    state.value = state.value.copy(status = "The ring is syncing — try again shortly")
+                    state.value = state.value.copy(status = getString(R.string.service_sync_in_progress))
                     return
                 }
             }
@@ -1029,7 +1031,7 @@ class RingService : Service() {
             idleJobs.remove(ring.address)?.cancelAndJoin()
             state.value = state.value.copy(
                 measuring = Measuring(mode, ring.shortName, null, 0),
-                status = "Measuring ${mode.label.lowercase()}…",
+                status = getString(if (mode == LiveMode.SPO2) R.string.service_measuring_spo2 else R.string.service_measuring_hr),
             )
             L.i("live ${mode.name} measurement on ${ring.shortName}")
 
@@ -1059,9 +1061,14 @@ class RingService : Service() {
                 lastMeasurement = result?.let { LastMeasurement(mode, it, System.currentTimeMillis()) }
                     ?: state.value.lastMeasurement,
                 status = if (result != null) {
-                    "${mode.label}: $result${if (mode == LiveMode.SPO2) "%" else " bpm"}"
+                    getString(
+                        R.string.service_result,
+                        getString(if (mode == LiveMode.SPO2) R.string.measure_spo2 else R.string.measure_heart_rate),
+                        result.toString(),
+                        if (mode == LiveMode.SPO2) "%" else " bpm",
+                    )
                 } else {
-                    "Brak odczytu — sprawdź, czy pierścień jest na palcu"
+                    getString(R.string.service_no_reading)
                 },
             )
             L.i("live ${mode.name} result=$result")
@@ -1080,10 +1087,10 @@ class RingService : Service() {
     suspend fun findRing() {
         val connected = settings.rings.filter { clientFor(it.address).isConnected }
         if (connected.isEmpty()) {
-            state.value = state.value.copy(status = "No ring connected")
+            state.value = state.value.copy(status = getString(R.string.service_no_ring))
             return
         }
-        state.value = state.value.copy(status = "Blinking ${connected.size} ring(s)…")
+        state.value = state.value.copy(status = resources.getQuantityString(R.plurals.service_blinking, connected.size, connected.size))
         repeat(FIND_BLINKS) {
             connected.forEach { ring ->
                 val client = clientFor(ring.address)
@@ -1095,7 +1102,7 @@ class RingService : Service() {
             connected.forEach { clientFor(it.address).writeReliably(Opcodes.LED_OFF) }
             delay(FIND_OFF_MS)
         }
-        state.value = state.value.copy(status = "Connected")
+        state.value = state.value.copy(status = getString(R.string.service_connected))
     }
 
     /**
@@ -1106,7 +1113,7 @@ class RingService : Service() {
      * recent window — as this once did for sleep — would have deleted every older night outright.
      */
     private suspend fun reExport() {
-        state.value = state.value.copy(status = "Re-exporting…")
+        state.value = state.value.copy(status = getString(R.string.service_reexporting))
         val n = runCatching { exporter.reExportAll(clock) }
             .onFailure { L.e("re-export failed", it) }
             .getOrDefault(0)
@@ -1114,7 +1121,7 @@ class RingService : Service() {
         // the rewrite, so nothing is ever deleted that is not then written back.
         val (sleep, steps, temperature) = rewriteDerived(fresh = true)
         L.i("re-exported $n rows, $sleep sleep sessions, $steps step quarters, $temperature temperature hours")
-        state.value = state.value.copy(status = "Re-exported $n records, $sleep nights, $steps step quarters")
+        state.value = state.value.copy(status = getString(R.string.service_reexported, n.toString(), sleep.toString(), steps.toString()))
     }
 
     /**
@@ -1144,12 +1151,12 @@ class RingService : Service() {
 
     /** After a restore: everything waiting, plus the derived kinds over all of history. */
     private suspend fun exportHistory() {
-        state.value = state.value.copy(status = "Writing restored history to Health Connect…")
+        state.value = state.value.copy(status = getString(R.string.service_writing_history))
         val rows = runCatching { exporter.exportAllPending(clock) }
             .onFailure { L.e("history export failed", it) }.getOrDefault(0)
         val (sleep, steps, temperature) = rewriteDerived(fresh = false)
         L.i("history export: $rows rows, $sleep sleep sessions, $steps step quarters, $temperature temperature hours")
-        state.value = state.value.copy(status = "Restored history written to Health Connect")
+        state.value = state.value.copy(status = getString(R.string.service_history_written))
     }
 
     // --- state ------------------------------------------------------------------------------------
@@ -1188,7 +1195,7 @@ class RingService : Service() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Ring connection", NotificationManager.IMPORTANCE_MIN)
+                NotificationChannel(CHANNEL_ID, getString(R.string.notice_channel_connection), NotificationManager.IMPORTANCE_MIN)
                     .apply { setShowBadge(false) },
             )
         }
@@ -1225,6 +1232,7 @@ class RingService : Service() {
         state.value.rings.map {
             ServiceNoticeText.Ring(it.name, it.connected, it.battery, it.onCharger, it.worn)
         },
+        noticeWords,
     )
 
     /** Tekst ostatnio przekazany systemowi; bez zmiany powiadomienie nie jest wysyłane ponownie. */
@@ -1279,7 +1287,7 @@ class RingService : Service() {
         val measuring: Measuring? = null,
         val lastMeasurement: LastMeasurement? = null,
         val syncing: Boolean = false,
-        val status: String = "Idle",
+        val status: String = "",
         val lastSyncAt: Long = 0,
     ) {
         fun ringOrNull(address: String) = rings.firstOrNull { it.address == address }

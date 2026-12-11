@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widget -->
+    <string name="widget_not_running">RingLink is not running — tap to open</string>
+    <string name="widget_no_ring">No ring — open RingLink to add one.</string>
+    <string name="tile_no_contact">no contact · %s</string>
+    <string name="tile_no_reading">no reading</string>
+    <string name="tile_charged">fully charged</string>
+    <string name="tile_charging">charging</string>
+    <string name="tile_connected">connected</string>
+    <string name="tile_worn">on finger</string>
+    <string name="tile_off_finger">off finger</string>
+    <string name="tile_case">case %s%%</string>
+    <string name="tile_case_plugged">&#160;· plugged in</string>
+    <string name="tile_case_was">case was %1$s%% · %2$s</string>
+    <string name="tile_hr_age">%1$d bpm · %2$s</string>
+    <string name="widget_sleep_title_deficit">Sleep: avg %1$s h · deficit %2$s h (target %3$s h)</string>
+    <string name="widget_sleep_title_met">Sleep: avg %1$s h · target met (target %2$s h)</string>
+    <string name="widget_hr_strip">HR %1$s–%2$s · %3$s epochs</string>
+    <string name="widget_spo2_strip">SpO₂ %1$s–%2$s%%</string>
+    <string name="widget_hrv_strip">HRV avg %1$s ms · %2$s points</string>
+    <string name="widget_stress_strip">Stress avg %s</string>
+
+    <!-- Quick Settings tiles -->
+    <string name="tile_coffee">Coffee</string>
+    <string name="tile_coffee_subtitle">Log a coffee you just had</string>
+    <string name="tile_coffee_done">Saved</string>
+    <string name="tile_sync">Sync</string>
+    <string name="tile_sync_connected">Ring connected</string>
+    <string name="tile_sync_off">Service not running</string>
+    <string name="tile_sync_running">Syncing…</string>
+
+    <!-- Service status line on the Status screen -->
+    <string name="service_idle">Idle</string>
+    <string name="service_connecting">Connecting to the ring…</string>
+    <string name="service_measuring_hr">Measuring heart rate…</string>
+    <string name="service_measuring_spo2">Measuring blood oxygen…</string>
+    <string name="service_waiting">Waiting for the ring…</string>
+    <string name="service_sync_in_progress">The ring is syncing — try again shortly</string>
+    <string name="service_result">%1$s: %2$s%3$s</string>
+    <string name="service_no_reading">No reading — check the ring is on your finger</string>
+    <string name="service_no_ring">No ring connected</string>
+    <plurals name="service_blinking">
+        <item quantity="one">Blinking %d ring…</item>
+        <item quantity="other">Blinking %d rings…</item>
+    </plurals>
+    <string name="service_connected">Connected</string>
+    <string name="service_reexporting">Re-exporting…</string>
+    <string name="service_reexported">Re-exported %1$s records, %2$s nights, %3$s step quarters</string>
+    <string name="service_syncing">Syncing…</string>
+    <plurals name="service_synced">
+        <item quantity="one">Synced %d record</item>
+        <item quantity="other">Synced %d records</item>
+    </plurals>
+    <string name="service_live_finished">Live heart rate finished</string>
+    <string name="service_live_stopped">Live heart rate stopped</string>
+    <string name="service_writing_history">Writing restored history to Health Connect…</string>
+    <string name="service_history_written">Restored history written to Health Connect</string>
+
+    <!-- Ongoing notification of the service -->
+    <string name="notice_channel_connection">Ring connection</string>
+    <string name="notice_channel_battery">Ring battery and charger</string>
+    <string name="notice_no_rings">No ring configured</string>
+    <string name="notice_all_connected">Rings connected</string>
+    <string name="notice_ring_unreachable">Ring unreachable</string>
+    <string name="notice_unreachable">%s unreachable</string>
+    <string name="notice_offline">offline</string>
+    <string name="notice_charging">charging</string>
+    <string name="notice_connected">connected</string>
+    <string name="notice_worn">worn</string>
+    <string name="notice_off_finger">off finger</string>
+    <string name="notice_open_app">Open RingLink to add a ring</string>
+
+    <!-- Notices about a ring's battery and charging case -->
+    <string name="low_battery_title">%1$s is at %2$s%%</string>
+    <string name="low_battery_swap">Swap to %1$s — it is at %2$s%%.</string>
+    <string name="low_battery_charge">Charge it soon — a flat ring records nothing, and that gap cannot be recovered.</string>
+    <string name="charged_title">%s is charged</string>
+    <string name="charged_text">Ready to swap onto your finger.</string>
+    <string name="case_low_title">%1$s’s charging case is at %2$s%%</string>
+    <string name="case_low_text">Plug the case in — when it runs flat it cannot charge the ring.</string>
+</resources>

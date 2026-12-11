@@ -152,8 +152,16 @@ class Uploader(private val endpoint: String, private val token: String) {
         }
     }
 
-    /** Test połączenia z endpointem (przycisk w W3‑min). Zwraca "ok" albo opis błędu. */
-    suspend fun ping(): String = withContext(Dispatchers.IO) {
+    /** Wynik testu połączenia — ekran dobiera do niego słowa w języku telefonu. */
+    sealed interface PingResult {
+        data object Ok : PingResult
+        data object Unauthorized : PingResult
+        data class Http(val code: Int) : PingResult
+        data class NoConnection(val reason: String?) : PingResult
+    }
+
+    /** Test połączenia z endpointem (przycisk w W3‑min). */
+    suspend fun ping(): PingResult = withContext(Dispatchers.IO) {
         val conn = (URL(endpoint.trimEnd('/') + "/ping").openConnection() as HttpURLConnection)
         try {
             conn.requestMethod = "GET"
@@ -161,12 +169,12 @@ class Uploader(private val endpoint: String, private val token: String) {
             conn.connectTimeout = 10_000
             conn.readTimeout = 15_000
             when (val code = conn.responseCode) {
-                in 200..299 -> "ok"
-                401 -> "błędny token (401)"
-                else -> "HTTP $code"
+                in 200..299 -> PingResult.Ok
+                401 -> PingResult.Unauthorized
+                else -> PingResult.Http(code)
             }
         } catch (t: Throwable) {
-            "brak połączenia: ${t.message ?: t.javaClass.simpleName}"
+            PingResult.NoConnection(t.message ?: t.javaClass.simpleName)
         } finally {
             conn.disconnect()
         }

@@ -5,8 +5,10 @@ import android.app.Application
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.provider.Settings as AndroidSettings
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.ringlink.R
 import io.github.ringlink.ble.DiscoveredRing
 import io.github.ringlink.ble.RingBleClient
 import io.github.ringlink.ble.RingScanner
@@ -67,10 +69,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 data class BondedRing(val name: String, val address: String)
 
 /** How far back the history screen looks. */
-enum class HistoryWindow(val label: String, val seconds: Long) {
-    DAY("24 h", 24 * 3600),
-    WEEK("7 d", 7 * 24 * 3600),
-    MONTH("30 d", 30 * 24 * 3600),
+enum class HistoryWindow(@StringRes val nameRes: Int, val seconds: Long) {
+    DAY(R.string.window_day, 24 * 3600),
+    WEEK(R.string.window_week, 7 * 24 * 3600),
+    MONTH(R.string.window_month, 30 * 24 * 3600),
 }
 
 /** Settings and status for automatic backups. Running jobs report through [BackupJobs.state]. */
@@ -494,8 +496,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Fire a check-in right now, so the alarm path can be proven before it is relied on. */
     fun testAlarm() {
         AlarmNotifier(getApplication()).raise(
-            title = "Test alarm",
-            body = "This is what a real alert will look and sound like.",
+            title = str(R.string.ci_test_title),
+            body = str(R.string.ci_test_body),
         )
         RingService.start(getApplication(), RingService.ACTION_BUZZ)
     }
@@ -589,12 +591,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val endpoint = settings.uploadEndpoint
         val token = settings.uploadToken
         if (endpoint.isBlank() || token.isBlank()) {
-            _ui.update { it.copy(serverStatus = "Ustaw endpoint i token") }
+            _ui.update { it.copy(serverStatus = str(R.string.server_setup_needed)) }
             return
         }
-        _ui.update { it.copy(serverStatus = "Łączę…") }
+        _ui.update { it.copy(serverStatus = str(R.string.server_connecting)) }
         viewModelScope.launch {
-            val status = Uploader(endpoint, token).ping()
+            val status = when (val result = Uploader(endpoint, token).ping()) {
+                Uploader.PingResult.Ok -> "ok"
+                Uploader.PingResult.Unauthorized -> str(R.string.ping_unauthorized)
+                is Uploader.PingResult.Http -> str(R.string.ping_http, result.code.toString())
+                is Uploader.PingResult.NoConnection -> str(R.string.ping_no_connection, result.reason ?: "")
+            }
             _ui.update { it.copy(serverStatus = status) }
         }
     }
@@ -602,11 +609,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun uploadNow() {
         val endpoint = settings.uploadEndpoint
         if (endpoint.isBlank() || settings.uploadToken.isBlank()) {
-            _ui.update { it.copy(serverStatus = "Ustaw endpoint i token") }
+            _ui.update { it.copy(serverStatus = str(R.string.server_setup_needed)) }
             return
         }
         UploadWorker.runNow(getApplication())
-        _ui.update { it.copy(serverStatus = "Upload zaplanowany…") }
+        _ui.update { it.copy(serverStatus = str(R.string.server_upload_scheduled)) }
     }
 
     fun setAutoHr(on: Boolean) {
@@ -632,7 +639,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         val pm = app.getSystemService(android.os.PowerManager::class.java)
         if (pm?.isIgnoringBatteryOptimizations(app.packageName) == true) {
-            _ui.update { it.copy(serverStatus = "Optymalizacja baterii już wyłączona") }
+            _ui.update { it.copy(serverStatus = str(R.string.battery_already_off)) }
             return
         }
         runCatching {
@@ -657,7 +664,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun logCoffee(doseMg: Int = COFFEE_DOSE_MG) {
         CoffeeLog.log(getApplication(), doseMg)
         _ui.update {
-            it.copy(serverStatus = "Kawa zapisana ($doseMg mg)", lastCoffeeAt = System.currentTimeMillis())
+            it.copy(
+                serverStatus = str(R.string.coffee_logged, doseMg.toString()),
+                lastCoffeeAt = System.currentTimeMillis(),
+            )
         }
     }
 
@@ -667,14 +677,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val result = CoffeeLog.undo(getApplication())
             refresh()
             val message = when (result) {
-                CoffeeLog.UndoResult.UNDONE -> "Ostatnia kawa cofnięta"
-                CoffeeLog.UndoResult.NOTHING_TO_UNDO -> "Nie ma kawy do cofnięcia"
-                CoffeeLog.UndoResult.SERVER_UNREACHABLE ->
-                    "Brak połączenia z serwerem — kawa nie została cofnięta"
+                CoffeeLog.UndoResult.UNDONE -> str(R.string.coffee_undone)
+                CoffeeLog.UndoResult.NOTHING_TO_UNDO -> str(R.string.coffee_nothing_to_undo)
+                CoffeeLog.UndoResult.SERVER_UNREACHABLE -> str(R.string.coffee_undo_offline)
             }
             _ui.update { it.copy(serverStatus = message) }
         }
     }
+
+    private fun str(@StringRes id: Int, vararg args: Any): String =
+        getApplication<Application>().getString(id, *args)
 
     fun connect() = RingService.start(getApplication())
     fun syncNow() = RingService.start(getApplication(), RingService.ACTION_SYNC)
@@ -758,8 +770,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 CsvExport(getApplication(), RingDatabase.get(getApplication()).dao())
                     .writeTo(uri, clock)
             }.onFailure { L.e("csv export failed", it) }.getOrDefault(0)
+            val res = getApplication<Application>().resources
             _ui.update { it.copy(
-                exportMessage = if (rows > 0) "Exported $rows rows" else "Export failed",
+                exportMessage = if (rows > 0) res.getQuantityString(R.plurals.csv_rows_exported, rows, rows)
+                else res.getString(R.string.csv_export_failed),
             ) }
         }
     }

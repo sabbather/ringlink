@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Zakładki metryk: tętno, HRV, SpO₂ -->
+    <string name="metric_name_hr">Tętno</string>
+    <string name="metric_name_hrv">HRV (RMSSD)</string>
+    <string name="metric_name_spo2">SpO₂</string>
+    <string name="metric_name_rr">Oddechy</string>
+    <string name="metric_name_motion">Ruch</string>
+    <string name="metric_name_stress">Stres</string>
+    <string name="metric_summary_title">%s — podsumowanie</string>
+    <string name="metric_no_data">Brak danych w tym oknie. Dane pojawią się po synchronizacji z pierścieniem.</string>
+    <string name="metric_min">min</string>
+    <string name="metric_median">mediana</string>
+    <string name="metric_max">max</string>
+    <string name="metric_percentiles">Percentyl 10–90: %1$s–%2$s%3$s · pomiarów: %4$s</string>
+    <string name="metric_chart_day">Ostatnie 24 h (mediana godzinowa)</string>
+    <string name="metric_chart_week">Ostatnie 7 dni (mediana dzienna)</string>
+    <string name="metric_chart_month">Ostatnie 30 dni (mediana dzienna)</string>
+    <string name="metric_table">Tabela</string>
+    <string name="metric_no_data_short">Brak danych.</string>
+    <string name="metric_distribution">Rozkład wartości</string>
+
+    <!-- Zakładka Sen -->
+    <string name="sleep_summary_title">Sen — podsumowanie</string>
+    <string name="sleep_no_nights">Brak wykrytych nocy. Dane pojawią się po synchronizacji z pierścieniem.</string>
+    <string name="sleep_average">średnio</string>
+    <string name="sleep_target">cel</string>
+    <string name="sleep_deficit">deficyt</string>
+    <string name="sleep_nights">nocy</string>
+    <string name="sleep_nights_title">Noce</string>
+    <string name="sleep_no_data">Brak danych.</string>
+    <string name="night_vitals">HR śr. %1$s (min %2$s) · SpO₂ %3$s%% · HRV %4$s ms</string>
+
+    <!-- Zakładka Historia -->
+    <string name="history_all_rings">Wszystkie pierścienie</string>
+    <string name="history_no_data_title">Brak danych w tym oknie</string>
+    <string name="history_no_data_note">Zsynchronizuj pierścień, aby pobrać jego historię. Pierścień oddaje każdy rekord tylko raz, więc to, co zebrała już aplikacja producenta, zniknęło z pierścienia.</string>
+    <string name="history_summary">Podsumowanie</string>
+    <plurals name="history_records">
+        <item quantity="one">%d rekord</item>
+        <item quantity="few">%d rekordy</item>
+        <item quantity="many">%d rekordów</item>
+        <item quantity="other">%d rekordów</item>
+    </plurals>
+    <string name="history_hr_line">Tętno&#160;&#160;śr. %1$s&#160;&#160;·&#160;&#160;%2$s–%3$s bpm</string>
+    <string name="history_hrv_line">HRV&#160;&#160;śr. %s ms</string>
+    <string name="history_spo2_line">SpO₂&#160;&#160;śr. %1$s%%&#160;&#160;·&#160;&#160;min %2$s%%</string>
+    <string name="history_rr_line">Oddechy&#160;&#160;śr. %s /min</string>
+    <string name="history_chart_hr">Tętno</string>
+    <string name="history_chart_spo2">SpO₂</string>
+    <string name="history_chart_hrv">HRV (RMSSD)</string>
+    <string name="history_chart_rr">Oddechy</string>
+    <string name="history_skin_temp">Temperatura skóry</string>
+    <string name="history_skin_temp_note">Pokazana osobno dla każdego dnia, a nie jako linia: te odczyty przychodzą tylko przy połączonym telefonie, a linia łącząca pomiary oddalone o wiele godzin wymyślałaby kształt, którego dane nie mają.</string>
+    <string name="history_skin_temp_low">Niskie wartości blisko temperatury pokoju to pierścień zdjęty z palca — temperatura skóry ma znaczenie tylko, gdy jest noszony.</string>
+    <string name="history_traces_note">Tętno i towarzyszące mu wartości pochodzą z historii pierścienia, więc obejmują cały okres. Temperatura i bateria przychodzą tylko przy połączonym telefonie, więc te ślady są rzadsze. Przerwy są prawdziwymi przerwami.</string>
+    <string name="history_sources_title">Który pierścień co zapisał</string>
+    <string name="history_hours">%d h</string>
+    <string name="history_span_line">%1$s – %2$s&#160;&#160;·&#160;&#160;%3$s&#160;&#160;·&#160;&#160;%4$s h</string>
+    <string name="history_source_note">Pierścień jest źródłem tylko tam, gdzie zmierzył tętno. Pierścień w etui albo na stole nadal zapisuje puste rekordy, ale nie są one pokazywane jako dane.</string>
+    <string name="history_nights_title">Sen (estymata)</string>
+    <string name="history_nights_none">Brak nocy w tym oknie. Sen jest wyliczany z bezruchu i spadku tętna, więc noc bez pierścienia na palcu nie zostawia śladu.</string>
+    <plurals name="nights_count">
+        <item quantity="one">%d noc</item>
+        <item quantity="few">%d noce</item>
+        <item quantity="many">%d nocy</item>
+        <item quantity="other">%d nocy</item>
+    </plurals>
+    <string name="history_nights_avg">Średnio %1$s h na %2$s</string>
+    <string name="history_night_hours">%1$s h · %2$s–%3$s</string>
+    <string name="history_night_low">min %s bpm</string>
+    <string name="history_night_avg">śr. %s bpm</string>
+    <string name="history_night_spo2">SpO₂ %s%%</string>
+    <string name="history_night_hrv">HRV %s ms</string>
+    <string name="history_no_stages">Bez faz: pierścień nie wysyła hipnogramu, a lekki, głęboki i REM byłyby wymyślone.</string>
+    <string name="history_temp_none">Brak pomiarów temperatury w tym oknie.</string>
+    <string name="history_temp_line">%1$s–%2$s °C · mediana %3$s</string>
+
+    <!-- Zakładka Kroki -->
+    <string name="steps_loading">Ładuję kroki…</string>
+    <string name="steps_goal_progress">%1$s celu %2$s</string>
+    <string name="by_now_neither">Do godz. %s: ani dziś, ani wczoraj nic jeszcze nie zarejestrowano</string>
+    <string name="by_now_no_yesterday">Do godz. %1$s: dziś %2$s; wczoraj do tej pory nic nie zarejestrowano</string>
+    <string name="by_now_no_today">Do godz. %1$s: dziś jeszcze nic; wczoraj %2$s</string>
+    <string name="by_now_both">Do godz. %1$s: dziś %2$s, wczoraj %3$s — %4$s</string>
+    <string name="steps_ahead">%s więcej</string>
+    <string name="steps_behind">%s mniej</string>
+    <string name="steps_heard_so_far">Zarejestrowano %1$s z %2$s dotychczas</string>
+    <string name="steps_full_day_rule">Dzień liczy się do średnich, gdy zarejestrowano go przez %s h</string>
+    <string name="steps_note">Kroki docierają do telefonu tylko przy połączeniu z pierścieniem na palcu. „—” to godzina, której nikt nie usłyszał, a nie godzina bez chodzenia; ◔ ◑ ◕ oznaczają godzinę usłyszaną przez ćwierć, połowę albo trzy czwarte. Średnie pomijają dni usłyszane krócej niż w całość dnia.</string>
+    <string name="steps_hours_title">Wczoraj i dziś, godzina po godzinie</string>
+    <string name="steps_yesterday">Wczoraj</string>
+    <string name="steps_today">Dzisiaj</string>
+    <string name="steps_hour_selection">%1$s–%2$s · wczoraj %3$s · dziś %4$s</string>
+    <string name="steps_col_hour">Godzina</string>
+    <string name="steps_col_yesterday">Wczoraj</string>
+    <string name="steps_col_today">Dziś</string>
+    <string name="steps_col_delta">Δ</string>
+    <string name="steps_now">teraz</string>
+    <string name="steps_second_quarter">druga </string>
+    <string name="steps_total">Razem</string>
+    <string name="steps_by">Do %s</string>
+    <string name="steps_heard">Usłyszano</string>
+    <string name="steps_tap_hint">Dotknij godzinę, aby zobaczyć kwadranse. „Do %s” porównuje te same kwadranse obu dni.</string>
+    <string name="steps_week_title">Ostatnie 7 dni</string>
+    <string name="steps_day_by_hour">%1$s godzina po godzinie · kroki: %2$s</string>
+    <string name="steps_col_day">Dzień</string>
+    <string name="steps_col_steps">Kroki</string>
+    <string name="steps_col_goal">Cel</string>
+    <string name="steps_col_peak_hour">Szczyt</string>
+    <plurals name="days_count">
+        <item quantity="one">%d dzień</item>
+        <item quantity="few">%d dni</item>
+        <item quantity="many">%d dni</item>
+        <item quantity="other">%d dni</item>
+    </plurals>
+    <string name="steps_per_full_day">%1$s na pełny dzień (%2$s)</string>
+    <string name="steps_per_full_day_plain">%s na pełny dzień</string>
+    <string name="steps_no_full_day">brak pełnego dnia do uśrednienia</string>
+    <string name="steps_period_total">Razem %1$s · %2$s</string>
+    <string name="steps_period_best">Najlepszy: %1$s — %2$s · zarejestrowano %3$s</string>
+    <string name="steps_month_so_far"> — dotychczas</string>
+    <string name="steps_goal_met">Cel osiągnięty</string>
+    <string name="steps_full_day">Pełny dzień</string>
+    <string name="steps_partly_heard">Zarejestrowane częściowo</string>
+    <string name="steps_average_note">Linia przerywana: cel · linia ciągła: średnia na pełny dzień, z dni zarejestrowanych w całość</string>
+    <string name="steps_month_empty">Nic nie zarejestrowano w tym miesiącu.</string>
+    <string name="steps_by_week">Tydzień po tygodniu</string>
+    <string name="steps_col_week">Tydzień</string>
+    <string name="steps_col_total">Razem</string>
+    <string name="steps_col_per_full_day">Na pełny dzień</string>
+    <string name="steps_col_full">W całość</string>
+    <string name="steps_so_far">dotychczas</string>
+    <string name="steps_weeks_start_note">Tygodnie zaczynają się od %s i są liczone w całości, łącznie z dniami z następnego albo poprzedniego miesiąca.</string>
+    <string name="steps_by_day">Dzień po dniu</string>
+    <string name="steps_all_time">Cały okres</string>
+    <string name="steps_nothing_heard">Brak zarejestrowanych kroków.</string>
+    <string name="steps_since_line">Od %1$s · zarejestrowano %2$s, w całość %3$s</string>
+    <string name="steps_no_full_day_yet">jeszcze żadnego pełnego dnia</string>
+    <string name="steps_best_day">Najlepszy dzień: %1$s — %2$s</string>
+    <string name="steps_best_week">Najlepszy tydzień: %1$s — %2$s</string>
+    <string name="steps_goal_streak">Seria z osiągniętym celem: %1$s teraz · najdłuższa %2$s</string>
+    <string name="steps_by_month">Miesiąc po miesiącu</string>
+    <string name="steps_col_month">Miesiąc</string>
+    <string name="steps_col_best_day">Najlepszy dzień</string>
+    <string name="desc_no_hour">nie ma takiej godziny</string>
+    <string name="desc_not_yet">jeszcze nie</string>
+    <string name="desc_not_heard">nie zarejestrowano</string>
+    <string name="desc_partly">%1$s (zarejestrowano %2$s/%3$s)</string>
+
+    <!-- Wykresy -->
+    <string name="chart_no_data">brak danych</string>
+    <string name="chart_range_avg">%1$s–%2$s %3$s&#160;&#160;·&#160;&#160;śr. %4$s</string>
+    <string name="chart_goal">cel</string>
+    <string name="chart_avg">śr.</string>
+</resources>

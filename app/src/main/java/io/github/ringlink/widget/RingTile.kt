@@ -1,5 +1,8 @@
 package io.github.ringlink.widget
 
+import android.content.res.Resources
+import io.github.ringlink.R
+
 /** What the widget knows about one ring, gathered from the service and the database. */
 data class RingTile(
     val name: String,
@@ -24,6 +27,50 @@ data class RingTile(
     val hrAt: Long? = null,
 )
 
+/**
+ * The widget's words, in the language of the phone.
+ *
+ * Kept apart from [RingTileText] so the text logic can be tested without Android: a test passes
+ * its own words, the widget passes these read from resources.
+ */
+data class RingTileWords(
+    val noContact: String,
+    val noReading: String,
+    val charged: String,
+    val charging: String,
+    val connected: String,
+    val worn: String,
+    val offFinger: String,
+    val chargingCase: String,
+    val casePlugged: String,
+    val caseWas: String,
+    val hrWithAge: String,
+    val agoNow: String,
+    val agoMinutes: String,
+    val agoHours: String,
+    val agoDays: String,
+) {
+    companion object {
+        fun from(res: Resources): RingTileWords = RingTileWords(
+            noContact = res.getString(R.string.tile_no_contact),
+            noReading = res.getString(R.string.tile_no_reading),
+            charged = res.getString(R.string.tile_charged),
+            charging = res.getString(R.string.tile_charging),
+            connected = res.getString(R.string.tile_connected),
+            worn = res.getString(R.string.tile_worn),
+            offFinger = res.getString(R.string.tile_off_finger),
+            chargingCase = res.getString(R.string.tile_case),
+            casePlugged = res.getString(R.string.tile_case_plugged),
+            caseWas = res.getString(R.string.tile_case_was),
+            hrWithAge = res.getString(R.string.tile_hr_age),
+            agoNow = res.getString(R.string.ago_now),
+            agoMinutes = res.getString(R.string.ago_minutes),
+            agoHours = res.getString(R.string.ago_hours),
+            agoDays = res.getString(R.string.ago_days),
+        )
+    }
+}
+
 enum class BatteryTone { NORMAL, LOW, CHARGING, UNKNOWN }
 
 /**
@@ -46,32 +93,33 @@ object RingTileText {
 
     fun battery(t: RingTile): String = t.battery?.let { "$it%" } ?: "—"
 
-    fun status(t: RingTile, now: Long): String = when {
-        !heard(t, now) -> t.lastSeenAt?.let { "brak kontaktu · ${ago(it, now)}" } ?: "brak odczytu"
-        t.charging && (t.battery ?: 0) >= 100 -> "naładowany"
-        t.charging -> "ładuje się"
+    fun status(t: RingTile, now: Long, words: RingTileWords): String = when {
+        !heard(t, now) -> t.lastSeenAt?.let { String.format(words.noContact, ago(it, now, words)) } ?: words.noReading
+        t.charging && (t.battery ?: 0) >= 100 -> words.charged
+        t.charging -> words.charging
         // Połączony, ale jeszcze nic nie wiadomo o noszeniu — nie zgadujemy „zdjęty".
-        !t.wearKnown -> "połączony"
-        t.worn -> "na palcu"
-        else -> "zdjęty"
+        !t.wearKnown -> words.connected
+        t.worn -> words.worn
+        else -> words.offFinger
     }
 
     /** The case is live only while its ring is heard sitting in it; otherwise it is a memory. */
-    fun case(t: RingTile, now: Long): String? {
+    fun case(t: RingTile, now: Long, words: RingTileWords): String? {
         val percent = t.casePercent ?: return null
         val seen = t.caseSeenAt ?: return null
         return if (heard(t, now) && t.docked) {
-            "etui $percent%" + if (t.casePlugged) " · podłączone" else ""
+            val text = String.format(words.chargingCase, percent)
+            if (t.casePlugged) text + words.casePlugged else text
         } else {
-            "etui było $percent% · ${ago(seen, now)}"
+            String.format(words.caseWas, percent, ago(seen, now, words))
         }
     }
 
     /** Latest heart rate, with how fresh it is; null when there is none. */
-    fun hr(t: RingTile, now: Long): String? {
+    fun hr(t: RingTile, now: Long, words: RingTileWords): String? {
         val value = t.hr ?: return null
         val at = t.hrAt ?: return "$value bpm"
-        return "$value bpm · ${ago(at, now)}"
+        return String.format(words.hrWithAge, value, ago(at, now, words))
     }
 
     fun tone(t: RingTile, lowPercent: Int, now: Long): BatteryTone {
@@ -94,7 +142,7 @@ object RingTileText {
             if (seen != null) {
                 if (heard(t, now)) add(seen + STALE_MS + 1_000) else add(maxOf(agoChanges(seen, now), now + AGO_STEP_MS))
             }
-            // Tętno ma podpis „N min ago" — musi się odświeżać co minutę, także gdy stoi.
+            // Tętno ma podpis „N min temu" — musi się odświeżać co minutę, także gdy stoi.
             val hr = t.hrAt
             if (hr != null) add(minOf(hr + 60_000L, now + 60_000L))
             val caseSeen = t.caseSeenAt
@@ -104,13 +152,13 @@ object RingTileText {
         }
     }.minOrNull()
 
-    fun ago(at: Long, now: Long): String {
+    fun ago(at: Long, now: Long, words: RingTileWords): String {
         val minutes = (now - at) / 60_000
         return when {
-            minutes < 1 -> "teraz"
-            minutes < 60 -> "$minutes min temu"
-            minutes < 48 * 60 -> "${minutes / 60} godz. temu"
-            else -> "${minutes / (24 * 60)} dni temu"
+            minutes < 1 -> words.agoNow
+            minutes < 60 -> String.format(words.agoMinutes, minutes)
+            minutes < 48 * 60 -> String.format(words.agoHours, minutes / 60)
+            else -> String.format(words.agoDays, minutes / (24 * 60))
         }
     }
 

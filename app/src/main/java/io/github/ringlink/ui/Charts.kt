@@ -19,11 +19,13 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
+import io.github.ringlink.R
 import io.github.ringlink.data.HourSteps
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.min
@@ -55,9 +57,13 @@ fun Sparkline(
     Column(modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         val values = points.map { it.value }
         val label = if (values.isEmpty()) {
-            "no data"
+            stringResource(R.string.chart_no_data)
         } else {
-            "${values.min().toInt()}–${values.max().toInt()} $unit  ·  avg ${values.average().toInt()}"
+            stringResource(
+                R.string.chart_range_avg,
+                values.min().toInt().toString(), values.max().toInt().toString(), unit,
+                values.average().toInt().toString(),
+            )
         }
         Text(title, style = MaterialTheme.typography.titleSmall)
         Text(label, style = MaterialTheme.typography.bodySmall)
@@ -165,6 +171,8 @@ fun BarChart(
     val highlight = MaterialTheme.colorScheme.surfaceVariant
     val goalColor = ChartColors.goalMet
     val averageColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val goalLabel = stringResource(R.string.chart_goal)
+    val averageLabel = stringResource(R.string.chart_avg)
     val tapModifier = if (onSelect == null || groups.isEmpty()) Modifier else Modifier.pointerInput(groups.size) {
         detectTapGestures { offset ->
             val axis = AXIS_WIDTH.toPx()
@@ -218,12 +226,12 @@ fun BarChart(
                 goalColor, Offset(axis, y(it)), Offset(size.width, y(it)), strokeWidth = 2f,
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)),
             )
-            val text = measurer.measure("goal", labelStyle.copy(color = goalColor))
+            val text = measurer.measure(goalLabel, labelStyle.copy(color = goalColor))
             drawText(text, topLeft = Offset(size.width - text.size.width, y(it) - text.size.height - 1.dp.toPx()))
         }
         average?.let {
             drawLine(averageColor, Offset(axis, y(it)), Offset(size.width, y(it)), strokeWidth = 1.5f)
-            val text = measurer.measure("avg", labelStyle)
+            val text = measurer.measure(averageLabel, labelStyle)
             drawText(text, topLeft = Offset(size.width - text.size.width, y(it) + 1.dp.toPx()))
         }
     }

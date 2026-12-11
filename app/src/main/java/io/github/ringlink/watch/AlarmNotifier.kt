@@ -13,6 +13,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import io.github.ringlink.L
+import io.github.ringlink.R
 import io.github.ringlink.ui.MainActivity
 
 /**
@@ -56,10 +57,10 @@ class AlarmNotifier(private val context: Context) {
             .build()
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Health alarm",
+            context.getString(R.string.ci_channel),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Alerts that must reach you even when the phone is silenced"
+            description = context.getString(R.string.ci_channel_desc)
             setSound(
                 RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
                 attributes,

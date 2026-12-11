@@ -16,6 +16,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.ringlink.L
+import io.github.ringlink.R
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.sync.withLock
@@ -109,7 +110,7 @@ class BackupFolder(private val context: Context, private val tree: Uri) {
             // An untyped stream, so the provider keeps the name exactly: given "application/zip", a
             // local folder appends ".zip" to "….zip.partial", and the sweep below could miss it.
             val partial = DocumentsContract.createDocument(resolver, root, "application/octet-stream", BackupRotation.partialName(now))
-                ?: throw BackupException("Could not create a file in the backup folder.")
+                ?: throw BackupException(context.getString(R.string.ab_create_failed))
             try {
                 copyInto(staged.file, partial)
                 val renamed = runCatching { DocumentsContract.renameDocument(resolver, partial, finalName) }.getOrNull()
@@ -118,11 +119,11 @@ class BackupFolder(private val context: Context, private val tree: Uri) {
                     // it back: without a rename there is no partial name to hide behind, so the copy
                     // is only trusted once it is known to match.
                     val direct = DocumentsContract.createDocument(resolver, root, "application/zip", finalName)
-                        ?: throw BackupException("Could not create the backup file.")
+                        ?: throw BackupException(context.getString(R.string.ab_create_backup_failed))
                     try {
                         copyInto(staged.file, direct)
                         if (hashOf(direct) != staged.file.inputStream().use(::sha256)) {
-                            throw BackupException("The copy in the backup folder does not match the backup.")
+                            throw BackupException(context.getString(R.string.ab_copy_mismatch))
                         }
                     } catch (t: Throwable) {
                         runCatching { DocumentsContract.deleteDocument(resolver, direct) }
@@ -145,7 +146,7 @@ class BackupFolder(private val context: Context, private val tree: Uri) {
         runCatching { resolver.openInputStream(doc)?.use(::sha256) }.getOrNull()
 
     private fun copyInto(file: java.io.File, doc: Uri) {
-        (openForWrite(resolver, doc) ?: throw BackupException("Could not open the backup file for writing."))
+        (openForWrite(resolver, doc) ?: throw BackupException(context.getString(R.string.ab_open_failed)))
             .use { out -> file.inputStream().use { it.copyTo(out) } }
     }
 
@@ -194,7 +195,7 @@ suspend fun stagedBackup(context: Context, now: Long): StagedBackup {
     try {
         val manifest = file.outputStream().use { BackupWriter(AppBackupSource(context)).write(it, now) }
         val problems = BackupFile.fromFile(file).use { it.problems() }
-        if (problems.isNotEmpty()) throw BackupException("The backup failed its own check: ${problems.joinToString(" ")}")
+        if (problems.isNotEmpty()) throw BackupException(context.getString(R.string.ab_self_check_failed, problems.joinToString(" ")))
         return StagedBackup(file, manifest)
     } catch (t: Throwable) {
         file.delete()
@@ -279,15 +280,20 @@ object AutoBackup {
         val result = runCatching {
             val folder = BackupFolder(context, tree)
             if (!folder.reachable()) {
-                throw BackupException("The backup folder can no longer be reached — choose it again.")
+                throw BackupException(context.getString(R.string.ab_unreachable))
             }
             folder.writeBackup(settings.keep)
         }
         result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
         settings.lastAt = System.currentTimeMillis()
         settings.lastResult = result.fold(
-            onSuccess = { m -> "OK · ${m.rows(BackupFormat.EPOCHS) + m.rows(BackupFormat.DEVICE_STATE)} rows" },
-            onFailure = { "Failed: ${it.message}" },
+            onSuccess = { m -> context.getString(R.string.ab_ok_rows, (m.rows(BackupFormat.EPOCHS) + m.rows(BackupFormat.DEVICE_STATE)).toString()) },
+            onFailure = { t ->
+                context.getString(
+                    R.string.job_failed,
+                    if (t is NoFolder) context.getString(R.string.backup_choose_hint) else t.message ?: "",
+                )
+            },
         )
         result.onFailure { L.e("automatic backup failed", it) }
         return result
@@ -302,11 +308,11 @@ object AutoBackup {
     fun notifyFailure(context: Context, reason: String) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Backups", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.ab_channel), NotificationManager.IMPORTANCE_DEFAULT))
         }
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_error)
-            .setContentTitle("Automatic backup failed")
+            .setContentTitle(context.getString(R.string.ab_failed_title))
             .setContentText(reason)
             .setStyle(NotificationCompat.BigTextStyle().bigText(reason))
             .setAutoCancel(true)
@@ -324,7 +330,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 // No folder yet is a setup step, not a failure: the screen already says so.
                 if (it is AutoBackup.NoFolder) return Result.success()
                 if (isStopped) return Result.success()
-                AutoBackup.notifyFailure(applicationContext, it.message ?: "Unknown error")
+                AutoBackup.notifyFailure(applicationContext, it.message ?: applicationContext.getString(R.string.ab_unknown_error))
                 // A folder that cannot be reached will not fix itself by retrying; anything else might.
                 if (it is BackupException) Result.failure() else Result.retry()
             },

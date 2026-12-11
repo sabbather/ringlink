@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import io.github.ringlink.L
+import io.github.ringlink.R
 import io.github.ringlink.ble.RingService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,12 +48,12 @@ object BackupJobs {
 
     private var pendingFile: BackupFile? = null
 
-    private fun run(start: String, block: suspend () -> String) {
+    private fun run(context: Context, start: String, block: suspend () -> String) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, message = start) }
         scope.launch {
             val message = runCatching { AutoBackup.lock.withLock { block() } }
-                .getOrElse { L.e("backup job failed", it); "Failed: ${it.message}" }
+                .getOrElse { L.e("backup job failed", it); context.getString(R.string.job_failed, it.message ?: "") }
             _state.update { it.copy(busy = false, message = message) }
         }
     }
@@ -65,7 +66,7 @@ object BackupJobs {
      * overwritten. If the user chose an existing backup to replace and the failure came before a
      * byte of it was touched, it is left exactly as it was.
      */
-    fun backupTo(context: Context, uri: Uri) = run("Backing up…") {
+    fun backupTo(context: Context, uri: Uri) = run(context, context.getString(R.string.job_backing_up)) {
         val app = context.applicationContext
         val resolver = app.contentResolver
         val startedEmpty = sizeOf(app, uri) == 0L
@@ -73,7 +74,7 @@ object BackupJobs {
         var staged: StagedBackup? = null
         try {
             staged = stagedBackup(app, System.currentTimeMillis())
-            val out = openForWrite(resolver, uri) ?: throw BackupException("Could not open the file for writing.")
+            val out = openForWrite(resolver, uri) ?: throw BackupException(app.getString(R.string.job_cannot_open_for_write))
             overwriting = true
             out.use { o -> staged.file.inputStream().use { it.copyTo(o) } }
         } catch (t: Throwable) {
@@ -83,13 +84,17 @@ object BackupJobs {
             staged?.file?.delete()
         }
         val m = staged.manifest
-        "Backed up ${m.rows(BackupFormat.EPOCHS)} epochs and ${m.rows(BackupFormat.DEVICE_STATE)} readings."
+        app.getString(
+            R.string.job_backed_up,
+            m.rows(BackupFormat.EPOCHS).toString(),
+            m.rows(BackupFormat.DEVICE_STATE).toString(),
+        )
     }
 
     /** A backup into the automatic-backup folder now, shown like any other job. */
-    fun backupToFolder(context: Context) = run("Backing up to the folder…") {
+    fun backupToFolder(context: Context) = run(context, context.getString(R.string.job_backing_up_folder)) {
         AutoBackup.runLocked(context.applicationContext).fold(
-            onSuccess = { "Backed up to the folder." },
+            onSuccess = { context.getString(R.string.job_backed_up_folder) },
             onFailure = { throw it },
         )
     }
@@ -100,11 +105,11 @@ object BackupJobs {
     }.getOrNull()
 
     /** Check a backup before anything is touched, and show what it holds. */
-    fun openRestore(context: Context, uri: Uri) = run("Checking the backup…") {
+    fun openRestore(context: Context, uri: Uri) = run(context, context.getString(R.string.job_checking)) {
         val app = context.applicationContext
         closePending()
         val file = app.contentResolver.openInputStream(uri)?.let { BackupFile.open(app, it) }
-            ?: throw BackupException("Could not open the file.")
+            ?: throw BackupException(app.getString(R.string.job_cannot_open))
         val problems = try {
             file.problems()
         } catch (t: Throwable) {
@@ -124,7 +129,7 @@ object BackupJobs {
                 ),
             )
         }
-        if (problems.isEmpty()) "Backup checked." else "This backup cannot be restored."
+        if (problems.isEmpty()) app.getString(R.string.job_backup_checked) else app.getString(R.string.job_cannot_restore)
     }
 
     fun cancelRestore() {
@@ -141,7 +146,7 @@ object BackupJobs {
         // behind another job is reported too — the screen already said "Restoring".
         settings.restoreStartedAt = System.currentTimeMillis()
         _state.update { it.copy(pending = null) }
-        run("Restoring… keep RingLink open until this finishes.") {
+        run(context, context.getString(R.string.job_restoring)) {
             val report = try {
                 Restorer(app).restore(file)
             } finally {
@@ -161,11 +166,13 @@ object BackupJobs {
                     .onFailure { L.w("could not start sync after restore: ${it.message}") }
             }
             buildString {
-                append("Restored: ${report.epochsAdded} epochs and ${report.readingsAdded} readings added")
-                if (report.epochsAdded == 0L && report.readingsAdded == 0L) append(" — everything was already here")
+                append(app.getString(R.string.job_restored, report.epochsAdded.toString(), report.readingsAdded.toString()))
+                if (report.epochsAdded == 0L && report.readingsAdded == 0L) append(app.getString(R.string.job_restored_nothing))
                 append(".")
-                if (report.settings.replacedAll) append(" Settings restored.")
-                else if (report.settings.ringsAdded.isNotEmpty()) append(" ${report.settings.ringsAdded.size} ring(s) added.")
+                if (report.settings.replacedAll) append(app.getString(R.string.job_settings_restored))
+                else if (report.settings.ringsAdded.isNotEmpty()) {
+                    append(app.resources.getQuantityString(R.plurals.job_rings_added, report.settings.ringsAdded.size, report.settings.ringsAdded.size))
+                }
             }
         }
     }
@@ -193,7 +200,7 @@ object BackupJobs {
         if (BackupSettings(context).restoreStartedAt != 0L) {
             _state.update {
                 it.copy(
-                    message = INTERRUPTED,
+                    message = context.getString(R.string.job_restore_interrupted),
                 )
             }
         }
@@ -202,7 +209,4 @@ object BackupJobs {
                 .forEach { dir -> dir.listFiles()?.forEach { it.delete() } }
         }
     }
-
-    const val INTERRUPTED = "A restore did not finish — the app was closed while it ran. Restoring " +
-        "is safe to repeat: pick the same backup again."
 }

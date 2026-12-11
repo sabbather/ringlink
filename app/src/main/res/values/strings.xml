@@ -10,4 +10,188 @@
     <string name="widget_chart_spo2">Blood oxygen over the last hours</string>
     <string name="widget_chart_rr">Breathing rate over the last hours</string>
     <string name="widget_chart_steps">Steps over the last hours</string>
+
+    <!-- Tabs and common actions -->
+    <string name="tab_status">Status</string>
+    <string name="tab_heart_rate">Heart rate</string>
+    <string name="tab_hrv">HRV</string>
+    <string name="tab_spo2">SpO₂</string>
+    <string name="tab_sleep">Sleep</string>
+    <string name="tab_steps">Steps</string>
+    <string name="tab_history">History</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="window_day">24 h</string>
+    <string name="window_week">7 d</string>
+    <string name="window_month">30 d</string>
+
+    <!-- Status: today -->
+    <string name="today_title">Today</string>
+    <plurals name="today_steps">
+        <item quantity="one">%d step</item>
+        <item quantity="other">%d steps</item>
+    </plurals>
+    <string name="today_goal_reached">Goal %s reached</string>
+    <string name="today_goal_remaining">%1$s of the %2$s goal to go</string>
+    <string name="today_resting_hr">Resting heart rate&#160;&#160;%s bpm</string>
+    <string name="today_outside">Outside&#160;&#160;%s °C</string>
+    <string name="today_outside_place">Outside&#160;&#160;%1$s °C · %2$s</string>
+    <string name="today_steps_note">Counted while the phone is connected to the ring: the ring tallies steps a quarter-hour at a time and keeps no step history its sync hands over, so a quarter nobody heard cannot be recovered later.</string>
+
+    <!-- Status: rings -->
+    <string name="rings_title">Rings</string>
+    <string name="rings_none">There are no rings yet.</string>
+    <string name="rings_none_help">Rings already paired with this phone appear below — pairing is shared between apps, so there is nothing to scan for.</string>
+    <string name="ring_no_connection">no connection</string>
+    <string name="ring_charging">charging</string>
+    <string name="ring_connected">connected</string>
+    <string name="ring_worn">on finger</string>
+    <string name="ring_off_finger">off finger</string>
+    <string name="ring_no_motor">&#160;&#160;· no motor, signals with LED</string>
+    <string name="ring_skin_temp">&#160;&#160;· %s °C</string>
+    <string name="ring_forget">Forget</string>
+    <string name="ring_add">Add a ring</string>
+    <string name="ring_name_label">Ring name (e.g. FRODO)</string>
+    <string name="ring_paired">(paired)</string>
+    <string name="ring_found">%1$s&#160;&#160;(%2$s dBm)</string>
+    <string name="scan_searching">Searching… take the ring off its charger and hold it near the phone.</string>
+    <string name="scan_start">Search for a new ring</string>
+    <string name="action_connect">Connect</string>
+    <string name="action_sync">Sync</string>
+    <string name="action_buzz">Buzz</string>
+    <string name="action_find">Find</string>
+    <string name="case_live">Charging case %s%%</string>
+    <string name="case_live_plugged">%1$s · plugged in</string>
+    <string name="case_last_seen">Charging case was %1$s%% · %2$s</string>
+    <string name="case_last_seen_plain">Charging case was %s%%</string>
+    <string name="ago_now">just now</string>
+    <string name="ago_minutes">%s min ago</string>
+    <string name="ago_hours">%s h ago</string>
+    <string name="ago_days">%s days ago</string>
+
+    <!-- Status: measure now -->
+    <string name="measure_title">Measure now</string>
+    <string name="measure_heart_rate">Heart rate</string>
+    <string name="measure_spo2">Blood oxygen</string>
+    <string name="measure_progress">%1$s on %2$s · %3$s of %4$s</string>
+    <string name="measure_last">Last: %1$s %2$s%3$s</string>
+    <string name="measure_note">Takes about %s seconds. Keep the ring snug and your hand still — the sensor needs a few seconds to settle, so the reading moves before it lands.</string>
+    <string name="find_ring">Find ring</string>
+    <string name="find_note">Blinks the locator light (and buzzes, on a ring that can) for a few seconds.</string>
+
+    <!-- Status: coffee -->
+    <string name="coffee_title">Coffee</string>
+    <string name="coffee_undo">Undo last coffee</string>
+    <string name="coffee_note">Records when you had a coffee and sends it to the server for the coffee window. 40 mg is a weak coffee or tea, 80 mg a regular coffee, 130 mg a double espresso. The entry goes to a local buffer first, so it is not lost without a network.</string>
+    <string name="coffee_logged">Coffee logged (%s mg)</string>
+    <string name="coffee_undone">Last coffee undone</string>
+    <string name="coffee_nothing_to_undo">There is no coffee to undo</string>
+    <string name="coffee_undo_offline">No connection to the server — the coffee was not undone</string>
+
+    <!-- Status: data -->
+    <string name="data_title">Data</string>
+    <plurals name="data_stored">
+        <item quantity="one">%d record stored locally</item>
+        <item quantity="other">%d records stored locally</item>
+    </plurals>
+    <plurals name="data_pending">
+        <item quantity="one">%d waiting to export</item>
+        <item quantity="other">%d waiting to export</item>
+    </plurals>
+    <string name="data_last_sync">Last sync: %s</string>
+    <string name="data_note">History is a destructive read — the ring drops each page once it is acknowledged, so everything is written here first and exported afterwards.</string>
+
+    <!-- Status: server -->
+    <string name="server_title">Server (Frodo)</string>
+    <string name="server_endpoint_label">Endpoint URL</string>
+    <string name="server_token_label">Token</string>
+    <string name="server_test">Test connection</string>
+    <string name="server_upload_now">Upload now</string>
+    <string name="server_note">Daily data upload (POST /ingest) to your own server. The endpoint and token are stored locally; the data goes nowhere else.</string>
+    <string name="server_setup_needed">Set the endpoint and token</string>
+    <string name="server_connecting">Connecting…</string>
+    <string name="server_upload_scheduled">Upload scheduled…</string>
+    <string name="ping_unauthorized">Wrong token (401)</string>
+    <string name="ping_http">HTTP %s</string>
+    <string name="ping_no_connection">No connection: %s</string>
+
+    <!-- Status: live heart rate -->
+    <string name="live_hr_title">Live heart rate</string>
+    <string name="live_hr_background">Measure in the background</string>
+    <string name="live_hr_interval">Every %s</string>
+    <string name="live_hr_note">2.5 min is the factory interval: that is how often the ring itself samples heart rate into epochs. A shorter interval means fresher data but more battery use. A ring on its charger is not measured, and a measurement takes about 30 s. During quiet hours (22:00–7:00) it does not measure — at night the ring measures heart rate into its sleep epochs itself.</string>
+    <string name="live_mode_title">Live mode</string>
+    <string name="battery_opt_out">Turn off battery optimisation</string>
+    <string name="battery_note">Huawei and similar ROMs put background services to sleep — then the heart rate on the widget stops updating and a night may not sync. Turning off battery optimisation for RingLink prevents that.</string>
+    <string name="battery_already_off">Battery optimisation is already off</string>
+    <string name="live_mode_note">Live mode samples the pulse about every 2 s — that is the ring’s own limit, and it cannot be pushed faster. It runs in 30 s sessions with short pauses, because a measurement owns the link: steps and notification buzzes pause while it runs. Continuous measuring drains the ring’s battery quickly, so use it for a workout or a check, not all day.</string>
+
+    <!-- Status: Health Connect -->
+    <string name="hc_title">Health Connect</string>
+    <string name="hc_unavailable">Not available on this device.</string>
+    <string name="hc_connected">Connected — heart rate, HRV, SpO₂, respiratory rate, skin temperature, steps and estimated sleep.</string>
+    <string name="hc_permission_needed">Permission needed to write your ring data.</string>
+    <string name="hc_grant">Grant</string>
+    <string name="hc_export">Export to Health Connect</string>
+    <string name="hc_estimate_sleep">Estimate sleep</string>
+    <string name="hc_note">The ring does not report sleep, so it is inferred from stillness and a drop in heart rate — a good estimate, not a measurement.</string>
+    <string name="hc_reexport">Export everything again</string>
+    <string name="hc_export_csv">Export data to CSV</string>
+    <plurals name="csv_rows_exported">
+        <item quantity="one">%d row exported</item>
+        <item quantity="other">%d rows exported</item>
+    </plurals>
+    <string name="csv_export_failed">Export failed</string>
+    <string name="hc_csv_note_1">Everything the app holds, with each reading’s raw ring counter alongside its timestamp — so the file stays correctable if the time anchor ever is.</string>
+    <string name="hc_csv_note_2">Rewrites all stored records at their current timestamps — use it after a clock correction, or once permission is granted.</string>
+
+    <!-- Status: backups -->
+    <string name="backup_title">Backups</string>
+    <string name="backup_note">This phone holds the only complete copy of what your rings recorded: reading history off a ring erases it there, and Health Connect only gets derived records. A backup keeps every reading and your settings in one file.</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_restore">Restore…</string>
+    <string name="backup_merge_note">Restoring merges: readings are only ever added, never overwritten, so restoring an old backup cannot lose anything recorded since.</string>
+    <string name="backup_auto">Automatic daily backup</string>
+    <string name="backup_no_folder">No folder chosen</string>
+    <string name="backup_folder_unreachable">Folder %s — no longer reachable</string>
+    <string name="backup_folder">Folder: %s</string>
+    <string name="backup_choose">Choose</string>
+    <string name="backup_keep">Keep the last %s</string>
+    <string name="backup_choose_hint">Choose a folder to start backing up.</string>
+    <string name="backup_last">Last automatic backup %1$s · %2$s</string>
+    <string name="backup_to_folder_now">Back up to the folder now</string>
+    <string name="backup_folder_note">Choose any folder the file picker offers — a cloud folder such as Drive or Nextcloud keeps copies off the phone. Backups are not encrypted: they contain your health data, so keep them somewhere private.</string>
+    <string name="got_it">Got it</string>
+    <string name="restore_title">Restore this backup?</string>
+    <string name="restore_cannot">Cannot restore</string>
+    <string name="restore_made">Made %s</string>
+    <string name="restore_rings">Rings: %s</string>
+    <string name="restore_contents">%1$d epochs, %2$d device readings</string>
+    <string name="restore_merge_note">It will be merged into what is here: anything missing is added, nothing already here is changed.</string>
+    <string name="restore_merge_button">Merge into this phone</string>
+
+    <!-- Status: vibrations, weather, check-in, permissions -->
+    <string name="buzz_title">Ring vibrations</string>
+    <string name="buzz_notifications">On notifications</string>
+    <string name="buzz_calls">On calls</string>
+    <string name="buzz_access_note">Notification access is off, so notifications cannot buzz the ring.</string>
+    <string name="buzz_access_button">Turn on notification access</string>
+    <string name="weather_title">Weather</string>
+    <string name="weather_toggle">Weather from a weather app</string>
+    <string name="weather_note">Tells a ring left out in the cold from a cold finger on a walk. RingLink stays offline: a weather app fetches the weather and hands it over inside the phone.</string>
+    <string name="weather_setup">Install Breezy Weather (F-Droid) and add your city, then in Breezy: Settings → External modules → Data sharing → Send Gadgetbridge data, and tick RingLink. QuickWeather needs only its Gadgetbridge option switched on.</string>
+    <string name="weather_nothing">Nothing received yet. %s</string>
+    <string name="weather_last">Last report: %1$s, %2$s</string>
+    <string name="weather_unnamed_place">unnamed place</string>
+    <string name="weather_stale">No report for over six hours. Check the weather app still sends to RingLink. %s</string>
+    <string name="watch_title">Check-in</string>
+    <string name="watch_toggle">Periodic check-in</string>
+    <string name="watch_note">Asks you to confirm you are alright at intervals, with an alarm that sounds through silent mode and buzzes the ring. An unanswered check-in escalates and keeps asking — silence is the signal, since an illness that clouds judgement is exactly when you would not raise the alarm yourself.</string>
+    <string name="watch_day">Day %d since the recorded exposure.</string>
+    <string name="watch_im_fine">I’m fine</string>
+    <string name="watch_test_alarm">Test the alarm</string>
+    <string name="watch_not_safety_net">This is a prompt, not a safety net: it cannot call anyone for you.</string>
+    <string name="permissions_title">Permissions</string>
+    <string name="permissions_button">Grant Bluetooth, phone and notification permissions</string>
 </resources>

@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Metric tabs: heart rate, HRV, SpO₂ -->
+    <string name="metric_name_hr">Heart rate</string>
+    <string name="metric_name_hrv">HRV (RMSSD)</string>
+    <string name="metric_name_spo2">SpO₂</string>
+    <string name="metric_name_rr">Respiratory rate</string>
+    <string name="metric_name_motion">Motion</string>
+    <string name="metric_name_stress">Stress</string>
+    <string name="metric_summary_title">%s — summary</string>
+    <string name="metric_no_data">No data in this window. Data appears after a sync with the ring.</string>
+    <string name="metric_min">min</string>
+    <string name="metric_median">median</string>
+    <string name="metric_max">max</string>
+    <string name="metric_percentiles">10th–90th percentile: %1$s–%2$s%3$s · measurements: %4$s</string>
+    <string name="metric_chart_day">Last 24 h (hourly median)</string>
+    <string name="metric_chart_week">Last 7 days (daily median)</string>
+    <string name="metric_chart_month">Last 30 days (daily median)</string>
+    <string name="metric_table">Table</string>
+    <string name="metric_no_data_short">No data.</string>
+    <string name="metric_distribution">Distribution of values</string>
+
+    <!-- Sleep tab -->
+    <string name="sleep_summary_title">Sleep — summary</string>
+    <string name="sleep_no_nights">No nights detected. Data appears after a sync with the ring.</string>
+    <string name="sleep_average">average</string>
+    <string name="sleep_target">target</string>
+    <string name="sleep_deficit">deficit</string>
+    <string name="sleep_nights">nights</string>
+    <string name="sleep_nights_title">Nights</string>
+    <string name="sleep_no_data">No data.</string>
+    <string name="night_vitals">HR avg %1$s (min %2$s) · SpO₂ %3$s%% · HRV %4$s ms</string>
+
+    <!-- History tab -->
+    <string name="history_all_rings">All rings</string>
+    <string name="history_no_data_title">No data in this window</string>
+    <string name="history_no_data_note">Sync the ring to pull its history. Note the ring only hands each record over once, so anything the vendor app already collected is gone from the ring.</string>
+    <string name="history_summary">Summary</string>
+    <plurals name="history_records">
+        <item quantity="one">%d record</item>
+        <item quantity="other">%d records</item>
+    </plurals>
+    <string name="history_hr_line">Heart rate&#160;&#160;avg %1$s&#160;&#160;·&#160;&#160;%2$s–%3$s bpm</string>
+    <string name="history_hrv_line">HRV&#160;&#160;avg %s ms</string>
+    <string name="history_spo2_line">SpO₂&#160;&#160;avg %1$s%%&#160;&#160;·&#160;&#160;low %2$s%%</string>
+    <string name="history_rr_line">Respiratory&#160;&#160;avg %s /min</string>
+    <string name="history_chart_hr">Heart rate</string>
+    <string name="history_chart_spo2">SpO₂</string>
+    <string name="history_chart_hrv">HRV (RMSSD)</string>
+    <string name="history_chart_rr">Respiratory rate</string>
+    <string name="history_skin_temp">Skin temperature</string>
+    <string name="history_skin_temp_note">Shown per day rather than as a trend line: these readings only arrive while the phone is connected to the ring, and drawing a line through clusters hours apart would invent a shape the data does not have.</string>
+    <string name="history_skin_temp_low">Lows near room temperature are the ring off the finger — skin temperature only means something while it is worn.</string>
+    <string name="history_traces_note">Heart rate and its companions come from the ring’s stored history, so they cover the whole period. Temperature and battery arrive only while the phone is connected, so those traces are sparser. Gaps are real gaps.</string>
+    <string name="history_sources_title">Which ring recorded what</string>
+    <string name="history_hours">%d h</string>
+    <string name="history_span_line">%1$s – %2$s&#160;&#160;·&#160;&#160;%3$s&#160;&#160;·&#160;&#160;%4$s h</string>
+    <string name="history_source_note">A ring counts as the source only where it measured a pulse. A ring in its case or on a table still writes empty records, and those are not shown as data.</string>
+    <string name="history_nights_title">Sleep (estimated)</string>
+    <string name="history_nights_none">No nights detected in this window. Sleep is inferred from stillness and a drop in heart rate, so a night the ring was not worn leaves no trace.</string>
+    <plurals name="nights_count">
+        <item quantity="one">%d night</item>
+        <item quantity="other">%d nights</item>
+    </plurals>
+    <string name="history_nights_avg">%1$s h on average across %2$s</string>
+    <string name="history_night_hours">%1$s h · %2$s–%3$s</string>
+    <string name="history_night_low">low %s bpm</string>
+    <string name="history_night_avg">avg %s bpm</string>
+    <string name="history_night_spo2">SpO₂ %s%%</string>
+    <string name="history_night_hrv">HRV %s ms</string>
+    <string name="history_no_stages">No stages: the ring never sends a hypnogram, and Light/Deep/REM would be invented.</string>
+    <string name="history_temp_none">No temperature readings in this window.</string>
+    <string name="history_temp_line">%1$s–%2$s °C · median %3$s</string>
+
+    <!-- Steps tab -->
+    <string name="steps_loading">Loading steps…</string>
+    <string name="steps_goal_progress">%1$s of the %2$s goal</string>
+    <string name="by_now_neither">By %s: neither today nor yesterday heard yet</string>
+    <string name="by_now_no_yesterday">By %1$s: %2$s today; yesterday was not heard by then</string>
+    <string name="by_now_no_today">By %1$s: nothing heard today yet; yesterday %2$s</string>
+    <string name="by_now_both">By %1$s: %2$s today, %3$s yesterday — %4$s</string>
+    <string name="steps_ahead">%s ahead</string>
+    <string name="steps_behind">%s behind</string>
+    <string name="steps_heard_so_far">Heard %1$s of the %2$s so far</string>
+    <string name="steps_full_day_rule">A day counts in averages once heard for %s h</string>
+    <string name="steps_note">Steps reach the phone only while it is connected to a ring on a finger. “—” is an hour nobody heard, not an hour without walking; ◔ ◑ ◕ mark an hour heard for a quarter, half or three quarters of it. Averages leave out days heard for less than a full day.</string>
+    <string name="steps_hours_title">Yesterday and today by hour</string>
+    <string name="steps_yesterday">Yesterday</string>
+    <string name="steps_today">Today</string>
+    <string name="steps_hour_selection">%1$s–%2$s · yesterday %3$s · today %4$s</string>
+    <string name="steps_col_hour">Hour</string>
+    <string name="steps_col_yesterday">Yesterday</string>
+    <string name="steps_col_today">Today</string>
+    <string name="steps_col_delta">Δ</string>
+    <string name="steps_now">now</string>
+    <string name="steps_second_quarter">2nd </string>
+    <string name="steps_total">Total</string>
+    <string name="steps_by">By %s</string>
+    <string name="steps_heard">Heard</string>
+    <string name="steps_tap_hint">Tap an hour for its quarters. “By %s” compares the same quarters of both days.</string>
+    <string name="steps_week_title">Last 7 days</string>
+    <string name="steps_day_by_hour">%1$s by hour · %2$s steps</string>
+    <string name="steps_col_day">Day</string>
+    <string name="steps_col_steps">Steps</string>
+    <string name="steps_col_goal">Goal</string>
+    <string name="steps_col_peak_hour">Peak hour</string>
+    <plurals name="days_count">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="steps_per_full_day">%1$s per full day (%2$s)</string>
+    <string name="steps_per_full_day_plain">%s per full day</string>
+    <string name="steps_no_full_day">no full day to average</string>
+    <string name="steps_period_total">Total %1$s · %2$s</string>
+    <string name="steps_period_best">Best: %1$s — %2$s · %3$s heard</string>
+    <string name="steps_month_so_far"> so far</string>
+    <string name="steps_goal_met">Goal met</string>
+    <string name="steps_full_day">Full day</string>
+    <string name="steps_partly_heard">Partly heard</string>
+    <string name="steps_average_note">Dashed line: goal · solid line: average per full day, over the days heard in full</string>
+    <string name="steps_month_empty">Nothing heard this month.</string>
+    <string name="steps_by_week">By week</string>
+    <string name="steps_col_week">Week</string>
+    <string name="steps_col_total">Total</string>
+    <string name="steps_col_per_full_day">Per full day</string>
+    <string name="steps_col_full">Full</string>
+    <string name="steps_so_far">so far</string>
+    <string name="steps_weeks_start_note">Weeks start on %s and are counted whole, including days from the next or previous month.</string>
+    <string name="steps_by_day">By day</string>
+    <string name="steps_all_time">Whole period</string>
+    <string name="steps_nothing_heard">No steps heard yet.</string>
+    <string name="steps_since_line">Since %1$s · %2$s heard, %3$s of them full</string>
+    <string name="steps_no_full_day_yet">no full day yet</string>
+    <string name="steps_best_day">Best day: %1$s — %2$s</string>
+    <string name="steps_best_week">Best week: %1$s — %2$s</string>
+    <string name="steps_goal_streak">Goal streak: %1$s now · longest %2$s</string>
+    <string name="steps_by_month">By month</string>
+    <string name="steps_col_month">Month</string>
+    <string name="steps_col_best_day">Best day</string>
+    <string name="desc_no_hour">no such hour</string>
+    <string name="desc_not_yet">not yet</string>
+    <string name="desc_not_heard">not heard</string>
+    <string name="desc_partly">%1$s (heard %2$s/%3$s)</string>
+
+    <!-- Charts -->
+    <string name="chart_no_data">no data</string>
+    <string name="chart_range_avg">%1$s–%2$s %3$s&#160;&#160;·&#160;&#160;avg %4$s</string>
+    <string name="chart_goal">goal</string>
+    <string name="chart_avg">avg</string>
+</resources>

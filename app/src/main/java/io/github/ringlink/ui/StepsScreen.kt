@@ -1,5 +1,6 @@
 package io.github.ringlink.ui
 
+import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -34,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ringlink.R
 import io.github.ringlink.data.DaySteps
 import io.github.ringlink.data.HourSteps
 import io.github.ringlink.data.MergedQuarter
@@ -61,7 +66,7 @@ fun StepsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val v = view
         if (v == null) {
-            Text("Ładuję kroki…", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.steps_loading), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
         TodayStepsCard(v, onFullDayHours = vm.steps::setFullDayHours)
@@ -74,24 +79,26 @@ fun StepsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
 
 @Composable
 private fun TodayStepsCard(v: StepsView, onFullDayHours: (Int) -> Unit) {
-    SectionCard("Dzisiaj") {
+    val res = LocalContext.current.resources
+    SectionCard(stringResource(R.string.today_title)) {
         val steps = v.todayDay.steps
-        Text("${steps.grouped()} kroków", style = MaterialTheme.typography.headlineSmall)
+        // Poprawna odmiana: 1 krok, 2 kroki, 5 kroków.
+        Text(pluralStringResource(R.plurals.today_steps, steps, steps), style = MaterialTheme.typography.headlineSmall)
         LinearProgressIndicator(
             progress = { if (v.goal > 0) (steps.toFloat() / v.goal).coerceIn(0f, 1f) else 0f },
             modifier = Modifier.fillMaxWidth(),
         )
-        Text("${percent(steps, v.goal)} celu ${v.goal.grouped()}", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.steps_goal_progress, percent(steps, v.goal), v.goal.grouped()), style = MaterialTheme.typography.bodySmall)
         val until = v.comparedUntil.format(CLOCK)
-        Text(byNowLine(until, v.todayByNow, v.yesterdayByNow), style = MaterialTheme.typography.bodyMedium)
+        Text(byNowLine(res, until, v.todayByNow, v.yesterdayByNow), style = MaterialTheme.typography.bodyMedium)
         Text(
-            "Słyszano ${hoursOf(v.todayDay.heardQuarters)} z ${hoursOf(v.elapsedQuarters)} dotychczas",
+            stringResource(R.string.steps_heard_so_far, hoursOf(v.todayDay.heardQuarters), hoursOf(v.elapsedQuarters)),
             style = MaterialTheme.typography.bodySmall,
         )
         if (v.rings.size > 1) RingLegend(v.rings)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "A day counts in averages once heard for ${v.fullDayHours} h",
+                stringResource(R.string.steps_full_day_rule, v.fullDayHours.toString()),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f),
             )
@@ -99,10 +106,7 @@ private fun TodayStepsCard(v: StepsView, onFullDayHours: (Int) -> Unit) {
             TextButton(onClick = { onFullDayHours(v.fullDayHours + 1) }, enabled = v.fullDayHours < 24) { Text("+") }
         }
         Text(
-            "Steps reach the phone only while it is connected to a ring on a finger. \"—\" is an " +
-                "hour nobody heard, not an hour without walking; ◔ ◑ ◕ mark an hour heard for a " +
-                "quarter, half or three quarters of it. Averages leave out days heard for less than " +
-                "a full day.",
+            stringResource(R.string.steps_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -111,16 +115,17 @@ private fun TodayStepsCard(v: StepsView, onFullDayHours: (Int) -> Unit) {
 
 @Composable
 private fun HoursCard(v: StepsView) {
+    val res = LocalContext.current.resources
     // Keyed on the day, so a selection made yesterday does not carry over to a different day.
     var selected by remember(v.today) { mutableStateOf<Int?>(null) }
     var expanded by remember(v.today) { mutableStateOf(emptySet<Int>()) }
     val now = v.nowMillis
     val yesterdayColor = ChartColors.steps.copy(alpha = 0.35f)
 
-    SectionCard("Wczoraj i dziś, godzina po godzinie") {
+    SectionCard(stringResource(R.string.steps_hours_title)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Swatch(yesterdayColor, "Yesterday")
-            Swatch(ChartColors.steps, "Today")
+            Swatch(yesterdayColor, stringResource(R.string.steps_yesterday))
+            Swatch(ChartColors.steps, stringResource(R.string.steps_today))
         }
         BarChart(
             groups = (0 until 24).map { h ->
@@ -140,14 +145,23 @@ private fun HoursCard(v: StepsView) {
         )
         selected?.let { h ->
             Text(
-                "${hourLabel(h)}–${hourLabel((h + 1) % 24)} · yesterday ${v.yesterdayHours[h].describe(now)} · " +
-                    "today ${v.todayHours[h].describe(now)}",
+                stringResource(
+                    R.string.steps_hour_selection,
+                    hourLabel(h), hourLabel((h + 1) % 24),
+                    describe(res, v.yesterdayHours[h], now), describe(res, v.todayHours[h], now),
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
 
         val weights = listOf(1.1f, 1f, 1f, 0.9f)
-        TableRow(listOf(Cell("Hour"), Cell("Yesterday"), Cell("Today"), Cell("Δ")), weights, header = true)
+        TableRow(
+            listOf(
+                Cell(stringResource(R.string.steps_col_hour)), Cell(stringResource(R.string.steps_col_yesterday)),
+                Cell(stringResource(R.string.steps_col_today)), Cell(stringResource(R.string.steps_col_delta)),
+            ),
+            weights, header = true,
+        )
         for (h in 0 until 24) {
             val today = v.todayHours[h]
             val yesterday = v.yesterdayHours[h]
@@ -161,7 +175,7 @@ private fun HoursCard(v: StepsView) {
                     hourCell(yesterday),
                     when {
                         future -> Cell("")
-                        current -> hourCell(today).copy(note = "now")
+                        current -> hourCell(today).copy(note = res.getString(R.string.steps_now))
                         else -> hourCell(today)
                     },
                     if (future || current) Cell("") else deltaCell(yesterday, today),
@@ -179,7 +193,11 @@ private fun HoursCard(v: StepsView) {
                     val tFuture = qStart == null || qStart > now
                     TableRow(
                         listOf(
-                            Cell((if (q >= 4) "    2nd " else "    ") + ":%02d".format((q % 4) * 15), dim = true),
+                            Cell(
+                                (if (q >= 4) res.getString(R.string.steps_second_quarter) else "    ") +
+                                    ":%02d".format((q % 4) * 15),
+                                dim = true,
+                            ),
                             if (yesterday == null || q >= yesterday.quarters.size) Cell("") else quarterCell(yq),
                             if (tFuture || q >= today!!.quarters.size) Cell("") else quarterCell(tq),
                             if (tFuture || qStart!! + QUARTER_MS > now) Cell("") else quarterDelta(yq, tq),
@@ -192,7 +210,7 @@ private fun HoursCard(v: StepsView) {
         HorizontalDivider()
         TableRow(
             listOf(
-                Cell("Total"),
+                Cell(stringResource(R.string.steps_total)),
                 Cell(v.yesterdayDay.steps.grouped()),
                 Cell(v.todayDay.steps.grouped()),
                 Cell(""),
@@ -202,7 +220,7 @@ private fun HoursCard(v: StepsView) {
         )
         TableRow(
             listOf(
-                Cell("By ${v.comparedUntil.format(CLOCK)}"),
+                Cell(stringResource(R.string.steps_by, v.comparedUntil.format(CLOCK))),
                 spanCell(v.yesterdayByNow),
                 spanCell(v.todayByNow),
                 if (v.todayByNow.heard && v.yesterdayByNow.heard) {
@@ -215,7 +233,7 @@ private fun HoursCard(v: StepsView) {
         )
         TableRow(
             listOf(
-                Cell("Heard"),
+                Cell(stringResource(R.string.steps_heard)),
                 Cell(hoursOf(v.yesterdayDay.heardQuarters)),
                 Cell(hoursOf(v.todayDay.heardQuarters)),
                 Cell(""),
@@ -223,7 +241,7 @@ private fun HoursCard(v: StepsView) {
             weights,
         )
         Text(
-            "Tap an hour for its quarters. \"By ${v.comparedUntil.format(CLOCK)}\" compares the same quarters of both days.",
+            stringResource(R.string.steps_tap_hint, v.comparedUntil.format(CLOCK)),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -232,16 +250,17 @@ private fun HoursCard(v: StepsView) {
 
 @Composable
 private fun WeekCard(v: StepsView) {
+    val res = LocalContext.current.resources
     var selected by remember(v.today) { mutableIntStateOf(v.week.lastIndex) }
-    SectionCard("Ostatnie 7 dni") {
+    SectionCard(stringResource(R.string.steps_week_title)) {
         HourHeatmap(
-            rows = v.week.map { dayLabel(it.day.date, v.today) to it.hours },
+            rows = v.week.map { dayLabel(res, it.day.date, v.today) to it.hours },
             selected = selected,
             onSelect = { selected = it },
         )
         val day = v.week.getOrNull(selected) ?: v.week.last()
         Text(
-            "${dayLabel(day.day.date, v.today)} by hour · ${day.day.steps.grouped()} steps",
+            stringResource(R.string.steps_day_by_hour, dayLabel(res, day.day.date, v.today), day.day.steps.grouped()),
             style = MaterialTheme.typography.titleSmall,
         )
         BarChart(
@@ -251,13 +270,20 @@ private fun WeekCard(v: StepsView) {
         )
 
         val weights = listOf(1.2f, 1f, 0.8f, 0.7f, 1.1f)
-        TableRow(listOf(Cell("Day"), Cell("Steps"), Cell("Heard"), Cell("Goal"), Cell("Peak hour")), weights, header = true)
+        TableRow(
+            listOf(
+                Cell(stringResource(R.string.steps_col_day)), Cell(stringResource(R.string.steps_col_steps)),
+                Cell(stringResource(R.string.steps_heard)), Cell(stringResource(R.string.steps_col_goal)),
+                Cell(stringResource(R.string.steps_col_peak_hour)),
+            ),
+            weights, header = true,
+        )
         v.week.forEachIndexed { i, wd ->
             val d = wd.day
             val full = d.isFull(v.fullDayQuarters)
             TableRow(
                 listOf(
-                    Cell(dayLabel(d.date, v.today), dots = ringDots(d, v)),
+                    Cell(dayLabel(res, d.date, v.today), dots = ringDots(d, v)),
                     if (d.heard) Cell(d.steps.grouped(), dim = !full) else Cell("—", dim = true),
                     Cell(if (d.heard) hoursOf(d.heardQuarters) else "", dim = !full),
                     Cell(if (d.heard) percent(d.steps, v.goal) else "", dim = !full),
@@ -275,7 +301,10 @@ private fun WeekCard(v: StepsView) {
 
 @Composable
 private fun MonthCard(m: MonthView, v: StepsView) {
-    SectionCard(m.month.format(MONTH).replaceFirstChar { it.titlecase() } + if (m.current) " so far" else "") {
+    val res = LocalContext.current.resources
+    val title = m.month.format(MONTH).replaceFirstChar { it.titlecase() } +
+        if (m.current) res.getString(R.string.steps_month_so_far) else ""
+    SectionCard(title) {
         val byDate = m.days.associateBy { it.date }
         BarChart(
             groups = (1..m.month.lengthOfMonth()).map { dom ->
@@ -294,25 +323,31 @@ private fun MonthCard(m: MonthView, v: StepsView) {
             xLabel = { i -> (i + 1).takeIf { it == 1 || it % 7 == 1 }?.toString() },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Swatch(ChartColors.goalMet, "Goal met")
-            Swatch(ChartColors.steps, "Full day")
-            Swatch(ChartColors.steps.copy(alpha = 0.35f), "Partly heard")
+            Swatch(ChartColors.goalMet, stringResource(R.string.steps_goal_met))
+            Swatch(ChartColors.steps, stringResource(R.string.steps_full_day))
+            Swatch(ChartColors.steps.copy(alpha = 0.35f), stringResource(R.string.steps_partly_heard))
         }
         Text(
-            "Dashed line: goal · solid line: average per full day, over the days heard in full",
+            stringResource(R.string.steps_average_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        m.summary?.let { PeriodLine(it, v) } ?: Text("Nic nie usłyszano w tym miesiącu.", style = MaterialTheme.typography.bodySmall)
+        m.summary?.let { PeriodLine(it, v) } ?: Text(stringResource(R.string.steps_month_empty), style = MaterialTheme.typography.bodySmall)
 
-        Text("Tydzień po tygodniu", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+        Text(stringResource(R.string.steps_by_week), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
         val weekWeights = listOf(1.5f, 1f, 1.1f, 0.8f)
-        TableRow(listOf(Cell("Week"), Cell("Total"), Cell("Per full day"), Cell("Full")), weekWeights, header = true)
+        TableRow(
+            listOf(
+                Cell(stringResource(R.string.steps_col_week)), Cell(stringResource(R.string.steps_col_total)),
+                Cell(stringResource(R.string.steps_col_per_full_day)), Cell(stringResource(R.string.steps_col_full)),
+            ),
+            weekWeights, header = true,
+        )
         m.weeks.forEachIndexed { i, w ->
             val inProgress = !v.today.isAfter(w.last)
             TableRow(
                 listOf(
-                    Cell(weekLabel(w), note = if (inProgress) "so far" else null),
+                    Cell(weekLabel(w), note = if (inProgress) res.getString(R.string.steps_so_far) else null),
                     Cell(w.total.grouped()),
                     Cell(w.averagePerFullDay?.grouped() ?: "—", dim = w.averagePerFullDay == null),
                     w.daysEnded(v.today).let { ended -> if (ended == 0) Cell("") else Cell("${w.fullDays}/$ended") },
@@ -322,15 +357,23 @@ private fun MonthCard(m: MonthView, v: StepsView) {
             )
         }
         Text(
-            "Weeks start on ${v.firstDayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())} " +
-                "and are counted whole, including days from the next or previous month.",
+            stringResource(
+                R.string.steps_weeks_start_note,
+                v.firstDayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()),
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Text("Dzień po dniu", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+        Text(stringResource(R.string.steps_by_day), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
         val dayWeights = listOf(1.2f, 1f, 0.8f, 0.7f)
-        TableRow(listOf(Cell("Day"), Cell("Steps"), Cell("Heard"), Cell("Goal")), dayWeights, header = true)
+        TableRow(
+            listOf(
+                Cell(stringResource(R.string.steps_col_day)), Cell(stringResource(R.string.steps_col_steps)),
+                Cell(stringResource(R.string.steps_heard)), Cell(stringResource(R.string.steps_col_goal)),
+            ),
+            dayWeights, header = true,
+        )
         m.days.forEachIndexed { i, d ->
             if (i == 0 || d.date.dayOfWeek == v.firstDayOfWeek) {
                 m.weeks.firstOrNull { !d.date.isBefore(it.first) && !d.date.isAfter(it.last) }?.let { w ->
@@ -340,7 +383,7 @@ private fun MonthCard(m: MonthView, v: StepsView) {
             val full = d.isFull(v.fullDayQuarters)
             TableRow(
                 listOf(
-                    Cell(dayLabel(d.date, v.today), dots = ringDots(d, v)),
+                    Cell(dayLabel(res, d.date, v.today), dots = ringDots(d, v)),
                     if (d.heard) Cell(d.steps.grouped(), dim = !full) else Cell("—", dim = true),
                     Cell(if (d.heard) hoursOf(d.heardQuarters) else "", dim = !full),
                     Cell(if (d.heard) percent(d.steps, v.goal) else "", dim = !full),
@@ -353,34 +396,41 @@ private fun MonthCard(m: MonthView, v: StepsView) {
 
 @Composable
 private fun AllTimeCard(a: AllTimeView, v: StepsView) {
-    SectionCard("Cały okres") {
+    val res = LocalContext.current.resources
+    SectionCard(stringResource(R.string.steps_all_time)) {
         val s = a.summary
         if (s == null) {
-            Text("Brak zarejestrowanych kroków.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.steps_nothing_heard), style = MaterialTheme.typography.bodySmall)
             return@SectionCard
         }
         Text(
-            "Since ${s.first.format(DATE_LONG)} · ${s.heardDays} days heard, ${s.fullDays} of them full",
+            stringResource(R.string.steps_since_line, s.first.format(DATE_LONG), days(res, s.heardDays), days(res, s.fullDays)),
             style = MaterialTheme.typography.bodyMedium,
         )
-        Text(
-            "Total ${s.total.grouped()} · ${s.averagePerFullDay?.let { "${it.grouped()} per full day" } ?: "no full day yet"}",
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        val perFullDay = s.averagePerFullDay?.let { res.getString(R.string.steps_per_full_day_plain, it.grouped()) }
+            ?: res.getString(R.string.steps_no_full_day_yet)
+        Text(res.getString(R.string.steps_period_total, s.total.grouped(), perFullDay), style = MaterialTheme.typography.bodyMedium)
         s.best?.let {
-            Text("Najlepszy dzień: ${it.date.format(DATE_LONG)} — ${it.steps.grouped()}", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.steps_best_day, it.date.format(DATE_LONG), it.steps.grouped()), style = MaterialTheme.typography.bodySmall)
         }
         a.bestWeek?.let {
-            Text("Najlepszy tydzień: ${weekLabel(it)} — ${it.total.grouped()}", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.steps_best_week, weekLabel(it), it.total.grouped()), style = MaterialTheme.typography.bodySmall)
         }
         Text(
-            "Goal streak: ${a.streaks.current} ${days(a.streaks.current)} now · longest ${a.streaks.longest}",
+            stringResource(R.string.steps_goal_streak, days(res, a.streaks.current), a.streaks.longest.toString()),
             style = MaterialTheme.typography.bodySmall,
         )
 
-        Text("Miesiąc po miesiącu", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+        Text(stringResource(R.string.steps_by_month), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
         val weights = listOf(1.2f, 1.1f, 1.1f, 0.6f, 1.2f)
-        TableRow(listOf(Cell("Month"), Cell("Total"), Cell("Per full day"), Cell("Full"), Cell("Best day")), weights, header = true)
+        TableRow(
+            listOf(
+                Cell(stringResource(R.string.steps_col_month)), Cell(stringResource(R.string.steps_col_total)),
+                Cell(stringResource(R.string.steps_col_per_full_day)), Cell(stringResource(R.string.steps_col_full)),
+                Cell(stringResource(R.string.steps_col_best_day)),
+            ),
+            weights, header = true,
+        )
         a.months.forEachIndexed { i, (month, p) ->
             TableRow(
                 listOf(
@@ -399,12 +449,14 @@ private fun AllTimeCard(a: AllTimeView, v: StepsView) {
 
 @Composable
 private fun PeriodLine(p: PeriodSteps, v: StepsView) {
-    val average = p.averagePerFullDay?.let { "${it.grouped()} per full day (${p.fullDays} ${days(p.fullDays)})" }
-        ?: "no full day to average"
-    Text("Razem ${p.total.grouped()} · $average", style = MaterialTheme.typography.bodyMedium)
+    val res = LocalContext.current.resources
+    val average = p.averagePerFullDay?.let {
+        res.getString(R.string.steps_per_full_day, it.grouped(), days(res, p.fullDays))
+    } ?: res.getString(R.string.steps_no_full_day)
+    Text(res.getString(R.string.steps_period_total, p.total.grouped(), average), style = MaterialTheme.typography.bodyMedium)
     p.best?.let {
         Text(
-            "Best: ${dayLabel(it.date, v.today)} — ${it.steps.grouped()} · ${p.heardDays} ${days(p.heardDays)} heard",
+            res.getString(R.string.steps_period_best, dayLabel(res, it.date, v.today), it.steps.grouped(), days(res, p.heardDays)),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -508,14 +560,15 @@ private fun spanCell(s: Span): Cell =
     if (!s.heard) Cell("—", dim = true) else Cell(s.steps.grouped(), note = "· ${hoursOf(s.heardQuarters)}")
 
 /** "By 14:30" for both days, only as far as each was heard; a day nobody heard is not a zero. */
-private fun byNowLine(until: String, today: Span, yesterday: Span): String = when {
-    !yesterday.heard && !today.heard -> "By $until: neither today nor yesterday heard yet"
-    !yesterday.heard -> "By $until: ${today.steps.grouped()} today; yesterday was not heard by then"
-    !today.heard -> "By $until: nothing heard today yet; yesterday ${yesterday.steps.grouped()}"
+private fun byNowLine(res: Resources, until: String, today: Span, yesterday: Span): String = when {
+    !yesterday.heard && !today.heard -> res.getString(R.string.by_now_neither, until)
+    !yesterday.heard -> res.getString(R.string.by_now_no_yesterday, until, today.steps.grouped())
+    !today.heard -> res.getString(R.string.by_now_no_today, until, yesterday.steps.grouped())
     else -> {
         val diff = today.steps - yesterday.steps
-        "By $until: ${today.steps.grouped()} today, ${yesterday.steps.grouped()} yesterday — " +
-            if (diff >= 0) "${diff.grouped()} ahead" else "${(-diff).grouped()} behind"
+        val change = if (diff >= 0) res.getString(R.string.steps_ahead, diff.grouped())
+        else res.getString(R.string.steps_behind, (-diff).grouped())
+        res.getString(R.string.by_now_both, until, today.steps.grouped(), yesterday.steps.grouped(), change)
     }
 }
 
@@ -530,12 +583,14 @@ private fun quarterCell(q: MergedQuarter?): Cell = when {
 private fun quarterDelta(y: MergedQuarter?, t: MergedQuarter?): Cell =
     if (y?.heard == true && t?.heard == true) Cell(signed(t.steps - y.steps), dim = true) else Cell("")
 
-private fun HourSteps?.describe(now: Long): String = when {
-    this == null -> "no such hour"
-    startMillis > now -> "not yet"
-    !heard -> "not heard"
-    heardQuarters < quarters.size -> "${steps.grouped()} (heard $heardQuarters/${quarters.size})"
-    else -> steps.grouped()
+/** How much of an hour was heard, in words. */
+private fun describe(res: Resources, h: HourSteps?, now: Long): String = when {
+    h == null -> res.getString(R.string.desc_no_hour)
+    h.startMillis > now -> res.getString(R.string.desc_not_yet)
+    !h.heard -> res.getString(R.string.desc_not_heard)
+    h.heardQuarters < h.quarters.size ->
+        res.getString(R.string.desc_partly, h.steps.grouped(), h.heardQuarters.toString(), h.quarters.size.toString())
+    else -> h.steps.grouped()
 }
 
 /** Days of the week already over, for "full days out of how many" — today is not over yet. */
@@ -544,7 +599,6 @@ private fun PeriodSteps.daysEnded(today: LocalDate): Int =
 
 // --- formatting --------------------------------------------------------------------------------
 
-private const val HOUR_MS = 3_600_000L
 private const val QUARTER_MS = 900_000L
 
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
@@ -559,7 +613,9 @@ private fun Long.grouped(): String = NumberFormat.getIntegerInstance().format(th
 private fun signed(n: Int): String = if (n > 0) "+${n.grouped()}" else if (n < 0) "−${(-n).grouped()}" else "0"
 private fun percent(steps: Int, goal: Int): String = if (goal <= 0) "" else "${steps * 100L / goal}%"
 private fun hourLabel(hour: Int) = "%02d:00".format(hour)
-private fun days(n: Int) = if (n == 1) "day" else "days"
+
+/** Poprawna odmiana: 1 dzień, 2 dni, 5 dni. */
+private fun days(res: Resources, n: Int): String = res.getQuantityString(R.plurals.days_count, n, n)
 
 /** Quarters as hours, in the quarters they were heard in: "9¼ h". */
 private fun hoursOf(quarters: Int): String {
@@ -568,15 +624,12 @@ private fun hoursOf(quarters: Int): String {
     return if (whole == 0 && part.isNotEmpty()) "$part h" else "$whole$part h"
 }
 
-private fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
-    today -> "Today"
-    today.minusDays(1) -> "Yesterday"
+private fun dayLabel(res: Resources, date: LocalDate, today: LocalDate): String = when (date) {
+    today -> res.getString(R.string.steps_today)
+    today.minusDays(1) -> res.getString(R.string.steps_yesterday)
     else -> date.format(DAY)
 }
 
 private fun weekLabel(w: PeriodSteps): String =
     if (w.first.month == w.last.month) "${w.first.dayOfMonth}–${w.last.format(DAY_MONTH)}"
     else "${w.first.format(DAY_MONTH)} – ${w.last.format(DAY_MONTH)}"
-
-@Suppress("unused")
-private fun YearMonth.label(): String = format(MONTH)
