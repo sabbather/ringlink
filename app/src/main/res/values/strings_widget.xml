@@ -16,6 +16,7 @@
     <string name="tile_hr_age">%1$d bpm · %2$s</string>
     <string name="widget_sleep_title_deficit">Sleep: avg %1$s h · deficit %2$s h (target %3$s h)</string>
     <string name="widget_sleep_title_met">Sleep: avg %1$s h · target met (target %2$s h)</string>
+    <string name="widget_steps_tile">STEPS · TODAY</string>
     <string name="widget_hr_strip">HR %1$s–%2$s</string>
     <string name="widget_spo2_strip">SpO₂ %1$s–%2$s%%</string>
     <string name="widget_hrv_strip">HRV avg %1$s ms · %2$s points</string>

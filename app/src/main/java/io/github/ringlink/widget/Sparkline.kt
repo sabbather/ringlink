@@ -216,13 +216,21 @@ object Sparkline {
         badColor: Int,
         textColor: Int,
         dimColor: Int,
+        /** Kroki od północy; null = brak odczytu, kafel pokazuje „—”. */
+        stepsToday: Int? = null,
+        stepGoal: Int = 0,
+        stepsTitle: String = "",
+        stepColor: Int = 0xFF1E88E5.toInt(),
+        stepMetColor: Int = 0xFF43A047.toInt(),
     ): Bitmap {
         val bmp = Bitmap.createBitmap(W, 240, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
-        if (hours.isEmpty()) return bmp
+        // Bez nocy i bez kroków nie ma czego rysować; sam kafel kroków ma sens.
+        if (hours.isEmpty() && stepsToday == null) return bmp
 
-        val n = hours.size
+        // Kafel kroków jest zawsze ostatni, więc liczba kafli to noce + 1.
+        val n = hours.size + 1
         val gap = 10f
         if (title != null) {
             canvas.drawText(title, 18f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -266,6 +274,51 @@ object Sparkline {
                 String.format(Locale.getDefault(), "%.1f", h),
                 x + tileW / 2, top + 112f, hourPaint,
             )
+        }
+
+        // Kroki: liczba, a pod nią cienki pasek celu. Kolor paska zmienia się po jego
+        // osiągnięciu; tło pozostaje spokojne, żeby kafel nie krzyczał rano.
+        val x = pad + hours.size * (tileW + gap)
+        bg.color = if (stepsToday == null) dimColor else stepColor
+        bg.alpha = if (stepsToday == null) 30 else 45
+        canvas.drawRoundRect(x, top, x + tileW, top + tileH, 18f, 18f, bg)
+
+        // Etykieta kroków jest dłuższa niż data nocy, więc dostaje trochę mniejszy stopień.
+        canvas.drawText(
+            stepsTitle, x + tileW / 2, top + 38f,
+            Paint(dayPaint).apply { textSize = 22f },
+        )
+
+        val stepsText = stepsToday?.let { String.format(Locale.getDefault(), "%,d", it) } ?: "—"
+        val stepsPaint = Paint(hourPaint).apply { textSize = 46f }
+        // Liczba nie może wyjść z kafla; przy rzadkich, bardzo wysokich licznikach zmniejszamy.
+        while (stepsPaint.measureText(stepsText) > tileW - 16f && stepsPaint.textSize > 26f) {
+            stepsPaint.textSize -= 2f
+        }
+        canvas.drawText(stepsText, x + tileW / 2, top + 106f, stepsPaint)
+
+        if (stepsToday != null && stepGoal > 0) {
+            val left = x + 12f
+            val right = x + tileW - 12f
+            val barTop = top + tileH - 18f
+            val barH = 7f
+            val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = dimColor
+                alpha = 40
+                style = Paint.Style.FILL
+            }
+            canvas.drawRoundRect(left, barTop, right, barTop + barH, barH / 2, barH / 2, track)
+            val fraction = (stepsToday.toFloat() / stepGoal).coerceIn(0f, 1f)
+            if (fraction > 0f) {
+                val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (stepsToday >= stepGoal) stepMetColor else stepColor
+                    style = Paint.Style.FILL
+                }
+                canvas.drawRoundRect(
+                    left, barTop, left + (right - left) * fraction, barTop + barH,
+                    barH / 2, barH / 2, fill,
+                )
+            }
         }
         return bmp
     }

@@ -362,6 +362,10 @@ interface RingDao {
     @Query("SELECT COUNT(*) AS n, IFNULL(MAX(at), 0) AS newest FROM live_hr WHERE ringId = :ringId")
     suspend fun liveHrStamp(ringId: String): DataStamp
 
+    /** Ta sama pieczątka dla kroków: kafel w widżecie ma się odświeżyć, gdy kwartały się zmienią. */
+    @Query("SELECT COUNT(*) AS n, IFNULL(MAX(startMillis), 0) AS newest FROM step_quarters")
+    suspend fun stepStamp(): DataStamp
+
     @Query("DELETE FROM live_hr WHERE at < :before")
     suspend fun pruneLiveHr(before: Long)
 

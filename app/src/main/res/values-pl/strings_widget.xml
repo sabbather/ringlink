@@ -16,6 +16,7 @@
     <string name="tile_hr_age">%1$d bpm · %2$s</string>
     <string name="widget_sleep_title_deficit">Sen: śr. %1$s h · deficyt %2$s h (cel %3$s h)</string>
     <string name="widget_sleep_title_met">Sen: śr. %1$s h · cel osiągnięty (cel %2$s h)</string>
+    <string name="widget_steps_tile">KROKI · DZIŚ</string>
     <string name="widget_hr_strip">HR %1$s–%2$s</string>
     <string name="widget_spo2_strip">SpO₂ %1$s–%2$s%%</string>
     <string name="widget_hrv_strip">HRV śr. %1$s ms · punkty: %2$s</string>
