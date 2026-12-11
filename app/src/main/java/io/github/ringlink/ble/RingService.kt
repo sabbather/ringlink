@@ -117,6 +117,7 @@ class RingService : Service() {
         }
     }
     private val noticeWords by lazy { ServiceNoticeText.Words.from(resources) }
+    private val connectionWords by lazy { ConnectionStatusText.Words.from(resources) }
     private val stepStore by lazy { StepStore(RingDatabase.get(this).dao(), settings) }
     private var callMonitor: CallMonitor? = null
     private var callAlertJob: Job? = null
@@ -187,7 +188,12 @@ class RingService : Service() {
                 connectAll()
                 refreshStatus("started to refresh")
             }
-            else -> scope.launch { connectAll() }
+            else -> scope.launch {
+                connectAll()
+                // „Połącz" przy już stojącym łączu nie zmienia połączenia, więc linia stanu
+                // musi wrócić do prawdy także wtedy, gdy nie było żadnego zdarzenia GATT.
+                updateConnectionStatus()
+            }
         }
         startWatchdog()
         return START_STICKY
@@ -214,6 +220,7 @@ class RingService : Service() {
             RingBleClient(this).apply {
                 onConnectionChange = { up ->
                     updateRing(address) { it.copy(connected = up) }
+                    updateConnectionStatus()
                     if (up) startIdleLoop(address) else idleJobs.remove(address)?.cancel()
                 }
                 onReady = { scope.launch { onRingReady(address) } }
@@ -232,6 +239,7 @@ class RingService : Service() {
             idleJobs.remove(address)?.cancel()
             updateRing(address) { it.copy(connected = false) }
         }
+        updateConnectionStatus()
     }
 
     private suspend fun connectAll() {
@@ -1210,6 +1218,23 @@ class RingService : Service() {
         )
         updateNotification()
         RingStatusWidget.request(this)
+    }
+
+    /**
+     * Linia stanu pod listą pierścieni mówi, co dzieje się z łączem.
+     *
+     * Wcześniej „Łączę z pierścieniem…" było ustawiane raz w [onCreate] i zostawało na ekranie
+     * także po udanym połączeniu — jedyny tekst „Połączono" pojawiał się po „Znajdź".
+     */
+    private fun updateConnectionStatus() {
+        val rings = state.value.rings
+        state.value = state.value.copy(
+            status = ConnectionStatusText.of(
+                connected = rings.any { it.connected },
+                hasRings = rings.isNotEmpty(),
+                words = connectionWords,
+            ),
+        )
     }
 
     private fun updateRing(address: String, transform: (RingState) -> RingState) {
