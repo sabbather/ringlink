@@ -28,4 +28,13 @@ class ReconnectSyncTest {
         assertFalse(reconnectSyncWanted(awayMs = 60 * 60_000L, sinceSyncMs = 60_000L))
         assertTrue(reconnectSyncWanted(awayMs = 60 * 60_000L, sinceSyncMs = 2 * 60_000L))
     }
+
+    @Test fun `at night history syncs only after a long absence`() {
+        // Godziny ciszy: sam odczyt historii po dłuższym rozstaniu, bez pomiaru PPG.
+        assertTrue(reconnectSyncWanted(awayMs = 31 * 60_000L, sinceSyncMs = 3 * 60 * 60_000L, quiet = true))
+        assertTrue(reconnectSyncWanted(awayMs = 2 * 60 * 60_000L, sinceSyncMs = 3 * 60 * 60_000L, quiet = true))
+        assertFalse(reconnectSyncWanted(awayMs = 10 * 60_000L, sinceSyncMs = 3 * 60 * 60_000L, quiet = true))
+        // Pierwszy kontakt bez zmierzonej nieobecności nie budzi pierścienia w nocy.
+        assertFalse(reconnectSyncWanted(awayMs = null, sinceSyncMs = 5 * 60 * 60_000L, quiet = true))
+    }
 }

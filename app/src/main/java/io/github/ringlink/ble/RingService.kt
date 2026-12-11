@@ -490,6 +490,8 @@ class RingService : Service() {
      */
     private fun onChargerChanged(address: String, charging: Boolean) {
         L.i("$address ${if (charging) "went on" else "came off"} its charger")
+        // Zdjęcie z ładowarki to zwykle poranek: nocna historia czeka w pierścieniu.
+        syncSoon("charger ${if (charging) "on" else "off"}")
         settleJob?.cancel()
         settleJob = scope.launch {
             for (wait in SETTLE_REQUESTS_MS) {
@@ -871,16 +873,25 @@ class RingService : Service() {
      *
      * Wywoływane, gdy łącze jest już gotowe (po [onRingReady]). Sync następuje, gdy pierścień był
      * nieobecny co najmniej 5 minut, albo gdy to pierwszy kontakt od startu usługi, a ostatni sync
-     * był ponad godzinę temu. Krótkie zerwania łącza nie syncują; godziny ciszy obowiązują jak zawsze.
+     * był ponad godzinę temu. Nocą (godziny ciszy) wolno tylko odczytać historię po dłuższej
+     * nieobecności — to sam odczyt flash, bez pomiaru PPG. Krótkie zerwania nie syncują.
      */
     private fun maybeSyncAfterReconnect(address: String) {
         val now = System.currentTimeMillis()
         val away = lastReadyAt[address]?.let { now - it }
         lastReadyAt[address] = now
         if (syncing.isLocked || measuring.isLocked) return
-        if (settings.isQuietHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) return
-        if (!reconnectSyncWanted(away, now - settings.lastSyncAt)) return
+        val quiet = settings.isQuietHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+        if (!reconnectSyncWanted(away, now - settings.lastSyncAt, quiet)) return
         L.i("ring $address is back (away ${away ?: "unknown"} ms): syncing now")
+        scope.launch { syncAll(force = true) }
+    }
+
+    /** Sync poza zwykłym cyklem, gdy jest okazja: powrót łącza, zdjęcie z ładowarki. */
+    private fun syncSoon(reason: String) {
+        if (syncing.isLocked || measuring.isLocked) return
+        if (System.currentTimeMillis() - settings.lastSyncAt < RECONNECT_SYNC_MIN_GAP_MS) return
+        L.i("sync now: $reason")
         scope.launch { syncAll(force = true) }
     }
 
@@ -1452,15 +1463,20 @@ private const val RECONNECT_STALE_MS = 60 * 60_000L
 /** Dwa synci nie idą jeden za drugim, nawet jeśli łącze skacze. */
 private const val RECONNECT_SYNC_MIN_GAP_MS = 2 * 60_000L
 
+/** Nocą sync dopiero po tak długiej nieobecności — bez PPG, tylko odczyt historii. */
+private const val RECONNECT_QUIET_AWAY_MIN_MS = 30 * 60_000L
+
 /**
  * Czy po odzyskaniu łącza od razu synchronizować historię.
  *
  * @param awayMs jak długo pierścień był nieobecny; null przy pierwszym kontakcie od startu usługi,
  *   gdy nieobecności nie da się zmierzyć
  * @param sinceSyncMs ile czasu minęło od ostatniej udanej synchronizacji
+ * @param quiet czy trwają godziny ciszy; wtedy wolno tylko dłuższą przerwę odczytać z historii
  */
-internal fun reconnectSyncWanted(awayMs: Long?, sinceSyncMs: Long): Boolean {
+internal fun reconnectSyncWanted(awayMs: Long?, sinceSyncMs: Long, quiet: Boolean = false): Boolean {
     if (sinceSyncMs < RECONNECT_SYNC_MIN_GAP_MS) return false
+    if (quiet) return awayMs != null && awayMs >= RECONNECT_QUIET_AWAY_MIN_MS
     // Pierwszy kontakt: nieobecność nieznana, więc liczy się wiek ostatniego synca.
     return if (awayMs == null) sinceSyncMs > RECONNECT_STALE_MS else awayMs >= RECONNECT_AWAY_MIN_MS
 }
