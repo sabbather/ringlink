@@ -183,10 +183,8 @@ class RingStatusWidget : AppWidgetProvider() {
             val tiles = tiles(context, settings, running)
             val low = settings.lowBatteryPercent
             val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-            val drawn = listOf("running=$running", "night=$night") + tiles.map { t ->
-                listOf(t.name, RingTileText.battery(t), RingTileText.status(t, now, words), RingTileText.case(t, now, words), RingTileText.tone(t, low, now))
-                    .joinToString("|")
-            }
+            val drawn = listOf("running=$running", "night=$night") +
+                tiles.map { t -> RingTileText.signature(t, low, now, words) }
             if (force || drawn != lastDrawn) {
                 manager.updateAppWidget(
                     ids,

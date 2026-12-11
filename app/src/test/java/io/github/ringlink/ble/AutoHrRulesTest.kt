@@ -30,4 +30,10 @@ class AutoHrRulesTest {
         assertEquals("A", AutoHrRules.preferred(candidates) { false })
         assertNull(AutoHrRules.preferred(emptyList<String>()) { true })
     }
+
+    @Test fun `the first miss retries soon, repeated misses back off`() {
+        assertEquals(60_000L, autoHrRetryDelayMs(1))
+        assertEquals(5 * 60_000L, autoHrRetryDelayMs(2))
+        assertEquals(5 * 60_000L, autoHrRetryDelayMs(5))
+    }
 }

@@ -93,6 +93,8 @@ class RingService : Service() {
     @Volatile private var lastAutoHrAt = 0L
     /** Po nieudanej próbie (pierścień poza palcem) kolejna dopiero po pauzie — oszczędza baterię. */
     @Volatile private var autoHrPausedUntil = 0L
+    /** Ile razy z rzędu auto-pomiar nie dał tętna; pierwsza porażka ma krótszą pauzę. */
+    @Volatile private var autoHrMisses = 0
     private var liveJob: Job? = null
     @Volatile private var liveActive = false
     /** The ring a sync session is running on, if any. */
@@ -725,7 +727,7 @@ class RingService : Service() {
 
                 // Etykieta „worn" nie jest warunkiem: po kwadransie na chłodnej dłoni gaśnie,
                 // a wtedy pomiar jest właśnie potrzebny. Udany odczyt potwierdza palec i ją
-                // przywraca, nieudany kończy się pauzą w [AUTO_HR_MISS_BACKOFF_MS].
+                // przywraca, nieudany kończy się pauzą — pierwszą krótszą, potem dłuższą.
                 val candidates = s.rings.filter { ring ->
                     val st = state.value.ringOrNull(ring.address)
                     AutoHrRules.eligible(
@@ -742,8 +744,13 @@ class RingService : Service() {
                 val result = runCatching { measureNow(LiveMode.HEART_RATE, background = true) }
                     .onFailure { L.e("auto HR failed", it) }
                     .getOrNull()
-                autoHrPausedUntil =
-                    if (result == null) System.currentTimeMillis() + AUTO_HR_MISS_BACKOFF_MS else 0L
+                if (result == null) {
+                    autoHrMisses = (autoHrMisses + 1).coerceAtMost(2)
+                    autoHrPausedUntil = System.currentTimeMillis() + autoHrRetryDelayMs(autoHrMisses)
+                } else {
+                    autoHrMisses = 0
+                    autoHrPausedUntil = 0L
+                }
                 RingStatusWidget.request(this@RingService)
             }
         }
@@ -1156,6 +1163,9 @@ class RingService : Service() {
                 // Kontakt potwierdzony pomiarem, choć temperatura mogła mówić „stół".
                 repo.noteWorn(ring.address)
                 updateRing(ring.address) { it.copy(wear = WearState.WORN) }
+                // Udany pomiar (także ręczny) zdejmuje pauzę po wcześniejszych nieudanych.
+                autoHrMisses = 0
+                autoHrPausedUntil = 0L
             }
             if (result != null && mode == LiveMode.HEART_RATE) {
                 val at = System.currentTimeMillis()
@@ -1484,8 +1494,6 @@ class RingService : Service() {
         private const val WATCHDOG_INTERVAL_MS = 45_000L
         /** Jak często pętla auto-pomiaru sprawdza, czy już czas (sam pomiar co N minut). */
         private const val AUTO_HR_TICK_MS = 60_000L
-        /** Po nieudanej próbie następna dopiero za tyle — pierścień leży wtedy poza palcem. */
-        private const val AUTO_HR_MISS_BACKOFF_MS = 5 * 60_000L
         /** Tryb live: długość jednej sesji pomiarowej i przerwa między nimi. */
         private const val LIVE_CHUNK_SECONDS = 30
         private const val LIVE_GAP_MS = 5_000L
@@ -1573,6 +1581,15 @@ private const val RECONNECT_STALE_MS = 60 * 60_000L
 private const val RECONNECT_SYNC_MIN_GAP_MS = 2 * 60_000L
 /** Najnowsza epoka starsza niż tyle znaczy, że na wykresie będzie dziura. */
 internal const val HISTORY_STALE_MS = 30 * 60_000L
+
+/** Pierwsza porażka auto-pomiaru: szybka próba, zanim palec zdąży się rozgrzać. */
+internal const val AUTO_HR_FIRST_MISS_BACKOFF_MS = 60_000L
+/** Kolejne porażki: pierścień prawdopodobnie leży poza palcem, nie budzimy go co minutę. */
+internal const val AUTO_HR_MISS_BACKOFF_MS = 5 * 60_000L
+
+/** Pauza po [consecutiveMisses] nieudanych pomiarach z rzędu. */
+internal fun autoHrRetryDelayMs(consecutiveMisses: Int): Long =
+    if (consecutiveMisses <= 1) AUTO_HR_FIRST_MISS_BACKOFF_MS else AUTO_HR_MISS_BACKOFF_MS
 
 /** Nocą sync dopiero po tak długiej nieobecności — bez PPG, tylko odczyt historii. */
 private const val RECONNECT_QUIET_AWAY_MIN_MS = 30 * 60_000L

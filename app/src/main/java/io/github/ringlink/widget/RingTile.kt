@@ -125,6 +125,21 @@ object RingTileText {
     fun newestHr(candidates: List<Pair<Int, Long>?>): Pair<Int, Long>? =
         candidates.filterNotNull().maxByOrNull { it.second }
 
+    /**
+     * Everything one tile shows, in one string. Used as the widget's redraw key: if this does not
+     * change, drawing the same picture again would only wake the launcher. The heart rate is part
+     * of it — without it, "7 min temu" froze while the number kept ageing.
+     */
+    fun signature(t: RingTile, lowPercent: Int, now: Long, words: RingTileWords): String =
+        listOf(
+            t.name,
+            battery(t),
+            status(t, now, words),
+            hr(t, now, words) ?: "",
+            case(t, now, words) ?: "",
+            tone(t, lowPercent, now).name,
+        ).joinToString("|")
+
     /** Latest heart rate, with how fresh it is; null when there is none. */
     fun hr(t: RingTile, now: Long, words: RingTileWords): String? {
         val value = t.hr ?: return null

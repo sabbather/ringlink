@@ -1,6 +1,7 @@
 package io.github.ringlink.widget
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -94,6 +95,25 @@ class RingTileTextTest {
         assertEquals(stored, RingTileText.newestHr(listOf(live, stored, null)))
         assertEquals(live, RingTileText.newestHr(listOf(live, null, null)))
         assertNull(RingTileText.newestHr(listOf(null, null, null)))
+    }
+
+    /** Without HR in the signature, "7 min temu" froze while the number kept ageing. */
+    @Test fun `the widget signature follows the heart rate value and its age`() {
+        val base = tile().copy(hr = 73, hrAt = now)
+        val older = base.copy(hrAt = now - 5 * 60_000)
+        val different = base.copy(hr = 80)
+        assertNotEquals(
+            RingTileText.signature(base, 15, now, words),
+            RingTileText.signature(older, 15, now, words),
+        )
+        assertNotEquals(
+            RingTileText.signature(base, 15, now, words),
+            RingTileText.signature(different, 15, now, words),
+        )
+        assertEquals(
+            RingTileText.signature(base, 15, now, words),
+            RingTileText.signature(base, 15, now, words),
+        )
     }
 
     /** A heard ring turns silent by time alone; the widget must redraw at that moment. */
