@@ -347,6 +347,21 @@ interface RingDao {
     @Query("SELECT * FROM live_hr WHERE ringId = :ringId AND at > :after ORDER BY at")
     suspend fun liveHrAfter(ringId: String, after: Long): List<LiveHrEntity>
 
+    /** Pomiary tętna od czasu (ms), na bieżąco — zakładki Tętno i Historia dopełniają nimi epoki. */
+    @Query("SELECT * FROM live_hr WHERE ringId = :ringId AND at >= :from ORDER BY at")
+    fun liveHrSinceFlow(ringId: String, from: Long): Flow<List<LiveHrEntity>>
+
+    /** To samo dla wszystkich pierścieni — zakładki pokazują pomiary razem z epokami. */
+    @Query("SELECT * FROM live_hr WHERE at >= :from ORDER BY at")
+    fun allLiveHrSinceFlow(from: Long): Flow<List<LiveHrEntity>>
+
+    /** Ile wierszy i najnowszy znacznik — tania pieczątka, czy dane zmieniły się od ostatniego odczytu. */
+    @Query("SELECT COUNT(*) AS n, IFNULL(MAX(counter), 0) AS newest FROM epochs WHERE ringId = :ringId")
+    suspend fun epochStamp(ringId: String): DataStamp
+
+    @Query("SELECT COUNT(*) AS n, IFNULL(MAX(at), 0) AS newest FROM live_hr WHERE ringId = :ringId")
+    suspend fun liveHrStamp(ringId: String): DataStamp
+
     @Query("DELETE FROM live_hr WHERE at < :before")
     suspend fun pruneLiveHr(before: Long)
 
@@ -372,6 +387,9 @@ interface RingDao {
     @Query("DELETE FROM pending_coffee WHERE clientId = :clientId")
     suspend fun deleteCoffeeByClient(clientId: String): Int
 }
+
+/** Liczba wierszy i najnowszy znacznik tabeli dla jednego pierścienia. */
+data class DataStamp(val n: Int, val newest: Long)
 
 /** Aggregate over a window, computed in SQL so the UI never walks the whole table. */
 data class Summary(

@@ -1,10 +1,14 @@
 package io.github.ringlink.protocol
 
 import io.github.ringlink.health.SleepDetector
+import io.github.ringlink.health.SleepPeriod
 import io.github.ringlink.health.SleepInput
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * Built from a real night measured on a Gen 3: still awake around 90 bpm with the hand moving, then
@@ -94,5 +98,32 @@ class SleepDetectorPerformanceTest {
 
         assertTrue("expected a night per day, got ${nights.size}", nights.size >= 25)
         assertTrue("detection took ${millis}ms — it used to be quadratic", millis < 2_000)
+    }
+
+    // --- noc a drzemka -------------------------------------------------------------------------------
+
+    /** Licznik 0 = północ dnia, w którym zaczynają się poniższe sesje. */
+    private val midnight = LocalDateTime.of(2026, 12, 10, 0, 0).atZone(ZoneId.systemDefault()).toEpochSecond()
+
+    private fun session(startHour: Int, startMinute: Int, minutes: Long): SleepPeriod {
+        val start = (startHour * 60L + startMinute) * 60
+        return SleepPeriod(start, start + minutes * 60)
+    }
+
+    @Test fun `an afternoon nap is not a night`() {
+        assertFalse(SleepDetector.isNight(session(14, 0, 171), midnight))
+    }
+
+    @Test fun `a short evening doze is not a night`() {
+        assertFalse(SleepDetector.isNight(session(19, 14, 171), midnight))
+    }
+
+    @Test fun `a night across midnight is a night`() {
+        assertTrue(SleepDetector.isNight(session(23, 23, 476), midnight))
+        assertTrue(SleepDetector.isNight(session(22, 45, 477), midnight))
+    }
+
+    @Test fun `a night that ends late in the morning is still a night`() {
+        assertTrue(SleepDetector.isNight(session(5, 30, 240), midnight))
     }
 }

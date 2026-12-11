@@ -1,6 +1,7 @@
 package io.github.ringlink.widget
 
 import android.app.PendingIntent
+import android.graphics.Bitmap
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
@@ -10,7 +11,6 @@ import android.content.res.Configuration
 import android.graphics.Typeface
 import android.os.Build
 import android.os.PowerManager
-import android.text.format.DateFormat
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -25,6 +25,7 @@ import io.github.ringlink.health.SleepDetector
 import io.github.ringlink.health.SleepInput
 import io.github.ringlink.protocol.LiveMode
 import io.github.ringlink.data.EpochEntity
+import io.github.ringlink.data.RingDao
 import io.github.ringlink.data.RingDatabase
 import io.github.ringlink.data.Settings
 import io.github.ringlink.ui.MainActivity
@@ -50,17 +51,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  * covers the times the app is not running.
  */
 class RingStatusWidget : AppWidgetProvider() {
-
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_REFRESH) {
-            RingService.refresh(context, "widget")
-            // "↻" = zapytaj pierścienie teraz: odśwież stan i zmierz tętno na żądanie (D‑15).
-            RingService.measure(context, spo2 = false)
-            request(context)
-            return
-        }
-        super.onReceive(context, intent)
-    }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.firstOrNull()?.let { id ->
@@ -122,6 +112,9 @@ class RingStatusWidget : AppWidgetProvider() {
 
         /** Wykresy w widżecie pokazują ostatnie tyle godzin. */
         private const val CHART_HOURS = 12L
+        private const val BUCKET_MS = 15 * 60_000L
+        /** Okno wykresu liczone co kwadrans: przez ten czas ten sam rysunek jest aktualny. */
+        private const val CACHE_STEP_MS = 15 * 60_000L
 
         /** Gotowe do wstawienia wykresy: wartości + podpis. */
         /** Dane jednego odświeżenia: serie w koszykach 15 min + noce + kafelki snu. */
@@ -135,7 +128,6 @@ class RingStatusWidget : AppWidgetProvider() {
             val nights: List<ComboChart.Night>,
             val sleepLabels: List<String>,
             val sleepHours: List<Float>,
-            val coverage: String,
         )
 
         /**
@@ -190,17 +182,14 @@ class RingStatusWidget : AppWidgetProvider() {
             val tiles = tiles(context, settings, running)
             val low = settings.lowBatteryPercent
             val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-            val asOf = tiles.mapNotNull { it.lastSeenAt }.maxOrNull()
-            val title = context.getString(R.string.app_name) +
-                (asOf?.let { " · " + DateFormat.getTimeFormat(context).format(Date(it)) } ?: "")
-            val drawn = listOf("running=$running", "night=$night", title) + tiles.map { t ->
+            val drawn = listOf("running=$running", "night=$night") + tiles.map { t ->
                 listOf(t.name, RingTileText.battery(t), RingTileText.status(t, now, words), RingTileText.case(t, now, words), RingTileText.tone(t, low, now))
                     .joinToString("|")
             }
             if (force || drawn != lastDrawn) {
                 manager.updateAppWidget(
                     ids,
-                    views(context, tiles, low, now, running, title, charts(context, settings, now), words),
+                    views(context, tiles, low, now, running, charts(context, settings, now), words),
                 )
                 lastDrawn = drawn
                 lastDrawnAt = now
@@ -254,11 +243,10 @@ class RingStatusWidget : AppWidgetProvider() {
             low: Int,
             now: Long,
             running: Boolean,
-            title: String,
             charts: Charts?,
             words: RingTileWords,
         ): RemoteViews {
-            val full = fullViews(context, tiles, low, now, running, title, charts, words)
+            val full = fullViews(context, tiles, low, now, running, charts, words)
             if (Build.VERSION.SDK_INT < 31) return full
             // The launcher picks the larger layout that fits the widget's size.
             val rows = tiles.size.coerceAtLeast(1)
@@ -276,14 +264,10 @@ class RingStatusWidget : AppWidgetProvider() {
             low: Int,
             now: Long,
             running: Boolean,
-            title: String,
             charts: Charts?,
             words: RingTileWords,
         ): RemoteViews {
             val v = RemoteViews(context.packageName, R.layout.widget_ring_status)
-            v.setTextViewText(R.id.widget_title, if (running) title else context.getString(R.string.widget_not_running))
-            v.setOnClickPendingIntent(R.id.widget_refresh, refresh(context))
-            setColor(context, v, R.id.widget_title, if (running) R.color.widget_dim else R.color.widget_low)
             v.setViewVisibility(R.id.widget_empty, if (tiles.isEmpty()) View.VISIBLE else View.GONE)
             v.setTextViewText(R.id.widget_empty, context.getString(R.string.widget_no_ring))
             ROWS.forEachIndexed { i, row ->
@@ -296,9 +280,11 @@ class RingStatusWidget : AppWidgetProvider() {
                 v.setTextViewText(row.name, t.name)
                 v.setTextViewText(row.battery, RingTileText.battery(t))
                 setColor(context, v, row.battery, toneColor(RingTileText.tone(t, low, now)))
-                val status = RingTileText.status(t, now, words)
+                // Bez usługi nie ma łącza: to musi być widać w linii pierścienia, bo widżet
+                // nie ma już osobnego paska tytułu.
+                val status = if (running) RingTileText.status(t, now, words) else context.getString(R.string.widget_not_running)
                 val hr = RingTileText.hr(t, now, words)
-                v.setTextViewText(row.status, if (hr == null) status else "$status · $hr")
+                v.setTextViewText(row.status, if (hr == null || !running) status else "$status · $hr")
                 val case = RingTileText.case(t, now, words)
                 v.setViewVisibility(row.case, if (case == null) View.GONE else View.VISIBLE)
                 v.setTextViewText(row.case, case ?: "")
@@ -308,26 +294,70 @@ class RingStatusWidget : AppWidgetProvider() {
             return v
         }
 
+        /** Zapamiętany wynik: ten sam, dopóki dane i okno (co 15 min) się nie zmienią. */
+        private class ChartCache(val key: String?, val charts: Charts?)
+
+        /** Bitmapy rysowane od nowa tylko dla innych danych, wysokości albo motywu. */
+        private class BitmapCache(
+            val charts: Charts?,
+            val widthPx: Int,
+            val heightPx: Int,
+            val night: Int,
+            val sleep: Bitmap,
+            val combo: Bitmap,
+        )
+
+        @Volatile private var chartCache: ChartCache? = null
+        @Volatile private var bitmapCache: BitmapCache? = null
+
         /**
          * Dane do widżetu: 12 h metryk w koszykach 15 min + kafelki snu + noce (tło).
          *
-         * Koszyki, bo surowe epoki HR są zaszumione (58→124 w ciągu dnia) — mediana i pasmo
+         * Koszyki, bo surowe pomiary są zaszumione (58→124 w ciągu dnia) — mediana i pasmo
          * min–max pokazują trend, nie sejsmograf. HRV i stres zostają punktami: są rzadkie.
+         *
+         * Tętno łączy dwa źródła: epoki (historia ściągana z pierścienia przy synccie) i pomiary
+         * z auto-pomiaru (co 2,5 min, w bazie telefonu). Między syncami epok brakuje, więc bez
+         * pomiarów z telefonu wykres miałby dziurę od ostatniego synca do teraz.
+         *
+         * Wynik jest zapamiętywany: dopóki dane i okno się nie zmienią, kolejne rysowanie nie
+         * czyta historii ani nie liczy snu ponownie — tylko dwoma małymi zapytaniami sprawdza,
+         * czy coś się zmieniło.
          */
         private suspend fun charts(context: Context, settings: Settings, now: Long): Charts? {
             val primary = settings.primaryAddress ?: return null
             val dao = RingDatabase.get(context).dao()
             val from = now - CHART_HOURS * 3_600_000
-            val epochs = runCatching {
-                dao.epochsForRingSince(primary, (now / 1000 - settings.epochAnchor) - CHART_HOURS * 3600)
-            }.getOrDefault(emptyList()).filter { e ->
-                val t = (e.counter + settings.epochAnchor) * 1000L
-                t in from..now
-            }
+            val key = runCatching {
+                val e = dao.epochStamp(primary)
+                val l = dao.liveHrStamp(primary)
+                "${e.n}|${e.newest}|${l.n}|${l.newest}|${from / CACHE_STEP_MS}|" +
+                    "${settings.epochAnchor}|${settings.sleepTargetMinutes}"
+            }.getOrNull()
+            chartCache?.takeIf { it.key == key }?.let { return it.charts }
+
+            val charts = runCatching { computeCharts(dao, settings, primary, now, from) }
+                .onFailure { L.w("widget: charts not computed: $it") }
+                .getOrNull()
+            chartCache = ChartCache(key, charts)
+            return charts
+        }
+
+        private suspend fun computeCharts(
+            dao: RingDao,
+            settings: Settings,
+            primary: String,
+            now: Long,
+            from: Long,
+        ): Charts? {
+            val epochs = dao.epochsForRingSince(primary, from / 1000 - settings.epochAnchor)
 
             fun ts(e: EpochEntity) = (e.counter + settings.epochAnchor) * 1000L
 
-            val hrRaw = epochs.mapNotNull { e -> e.heartRate?.let { ts(e) to it.toFloat() } }
+            // Pomiary tętna z telefonu trafiają do tych samych koszyków co epoki.
+            val live = dao.liveHrSince(primary, from)
+            val hrRaw = epochs.mapNotNull { e -> e.heartRate?.let { ts(e) to it.toFloat() } } +
+                live.map { it.at to it.hr.toFloat() }
             val spo2Raw = epochs.mapNotNull { e -> e.spo2?.let { ts(e) to it.toFloat() } }
             val hrvDots = epochs.mapNotNull { e -> e.hrvRmssd?.let { ComboChart.Point(ts(e), it.toFloat()) } }
 
@@ -338,29 +368,16 @@ class RingStatusWidget : AppWidgetProvider() {
                     ?.let { ComboChart.Point(ts(e), it.toFloat()) }
             }
 
-            // Dzisiejsze pomiary live jako ostatni punkt „teraz" (kropka na końcu linii HR).
-            val liveNow = runCatching { dao.latestLiveHr(primary) }.getOrNull()
-                ?.takeIf { now - it.at < 30 * 60_000L }
-                ?.let { e -> e.hr.toFloat() }
-
-            val hr = bucket(hrRaw, 15 * 60_000L)
-            val spo2 = bucket(spo2Raw, 15 * 60_000L)
+            val hr = bucket(hrRaw, BUCKET_MS)
+            val spo2 = bucket(spo2Raw, BUCKET_MS)
 
             val (sleepLabels, sleepHours, sleepNights) = sleepWeek(dao, primary, settings, now)
-            val withHr = epochs.count { it.heartRate != null }
-            val coverage = "$withHr/${epochs.size}"
-
-            val hrPoints = if (liveNow != null) {
-                hr + ComboChart.Point(now, liveNow)
-            } else hr
-
-            if (epochs.isEmpty() && sleepHours.isEmpty()) return null
+            if (epochs.isEmpty() && live.isEmpty() && sleepHours.isEmpty()) return null
             return Charts(
                 from = from, to = now,
-                hr = hrPoints, spo2 = spo2, hrv = hrvDots, stress = stressDots,
+                hr = hr, spo2 = spo2, hrv = hrvDots, stress = stressDots,
                 nights = sleepNights,
                 sleepLabels = sleepLabels, sleepHours = sleepHours,
-                coverage = coverage,
             )
         }
 
@@ -378,7 +395,13 @@ class RingStatusWidget : AppWidgetProvider() {
                     )
                 }
 
-        /** Sen z ostatnich 7 nocy: kafelki (data, godziny) + zakresy nocy do cieniowania. */
+        /**
+         * Sen z ostatnich 7 nocy: kafelki (data, godziny) + zakresy nocy do cieniowania.
+         *
+         * Liczą się tylko noce (patrz [SleepDetector.isNight]). Drzemka w ciągu dnia, doliczona do
+         * nocy z tego samego dnia, zawyżała kafelek: 7,9 h snu i 2,9 h wieczornego odpoczynku
+         * pokazywały się jako 10,8 h.
+         */
         private suspend fun sleepWeek(
             dao: io.github.ringlink.data.RingDao,
             ringId: String,
@@ -387,11 +410,11 @@ class RingStatusWidget : AppWidgetProvider() {
         ): Triple<List<String>, List<Float>, List<ComboChart.Night>> {
             val from = (now / 1000 - settings.epochAnchor) - 8 * 86_400L
             val epochs = runCatching { dao.epochsForRingSince(ringId, from) }.getOrDefault(emptyList())
-            if (epochs.isEmpty()) return Triple(emptyList(), emptyList(), emptyList())
+            if (epochs.isEmpty()) return Triple(emptyList(), List(0) { 0f }, emptyList())
 
             val periods = SleepDetector.detect(
                 epochs.map { SleepInput(it.counter, it.heartRate, it.motionSum) },
-            )
+            ).filter { SleepDetector.isNight(it, settings.epochAnchor) }
             val dayFmt = java.text.SimpleDateFormat("dd.MM", Locale.getDefault())
             val byNight = linkedMapOf<String, Float>()
             val nights = ArrayList<ComboChart.Night>()
@@ -416,51 +439,59 @@ class RingStatusWidget : AppWidgetProvider() {
             // Kafelki snu.
             val sleepVisible = charts.sleepHours.isNotEmpty()
             v.setViewVisibility(R.id.chart_sleep, if (sleepVisible) View.VISIBLE else View.GONE)
-            if (sleepVisible) {
-                val target = Settings(context).sleepTargetMinutes / 60.0
-                val avg = charts.sleepHours.average()
-                val deficit = (target - avg).coerceAtLeast(0.0)
-                // Tytuł w dwóch wariantach: deficyt albo cel osiągnięty — w języku telefonu.
-                val title = if (deficit > 0.05) {
-                    context.getString(R.string.widget_sleep_title_deficit, one(avg), one(deficit), target.toInt().toString())
-                } else {
-                    context.getString(R.string.widget_sleep_title_met, one(avg), target.toInt().toString())
-                }
-                v.setImageViewBitmap(
-                    R.id.chart_sleep,
-                    Sparkline.renderSleepTiles(
-                        charts.sleepLabels, charts.sleepHours, target.toFloat(), title,
-                        context.getColor(R.color.widget_charging),
-                        context.getColor(R.color.chart_hrv),
-                        context.getColor(R.color.widget_low),
-                        context.getColor(R.color.widget_text),
-                        context.getColor(R.color.widget_dim),
-                    ),
-                )
-            }
 
-            // Jeden wykres zbiorczy wypełniający resztę wysokości.
-            val wDp = if (maxWidthDp > 0) maxWidthDp else 360
+            // Jeden wykres zbiorczy wypełniający resztę wysokości. Odejmowane są: linie
+            // pierścieni, kafelki snu i wewnętrzne odstępy układu (po 12 dp z każdej strony).
+            val wDp = (if (maxWidthDp > 0) maxWidthDp else 360) - 24
             val availableDp = (if (maxHeightDp > 0) maxHeightDp else 720) -
-                (56 + 40 * rows.coerceAtLeast(1)) - (if (sleepVisible) 84 else 0) - 12
-            if (availableDp < 200) {
-                v.setViewVisibility(R.id.chart_combo, View.GONE)
-                return
+                (36 + 40 * rows.coerceAtLeast(1)) - (if (sleepVisible) 88 else 0) - 12 - 24
+            val comboVisible = availableDp >= 200
+            v.setViewVisibility(R.id.chart_combo, if (comboVisible) View.VISIBLE else View.GONE)
+            val density = context.resources.displayMetrics.density
+            val widthPx = (wDp * density).toInt().coerceIn(320, ComboChart.W)
+            val heightPx = if (comboVisible) (availableDp * density).toInt().coerceIn(260, 2400) else 0
+            val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+
+            // Te same dane, wysokość i motyw: bitmapy są gotowe, nie rysujemy ich ponownie.
+            val cached = bitmapCache?.takeIf {
+                it.charts === charts && it.widthPx == widthPx && it.heightPx == heightPx && it.night == night
             }
-            v.setViewVisibility(R.id.chart_combo, View.VISIBLE)
-            val heightPx = (ComboChart.W * (availableDp.toFloat() / wDp)).toInt().coerceIn(260, 2200)
+            val bitmaps = cached
+                ?: renderCharts(context, charts, widthPx, heightPx, night).also { bitmapCache = it }
+
+            if (sleepVisible) v.setImageViewBitmap(R.id.chart_sleep, bitmaps.sleep)
+            if (comboVisible) v.setImageViewBitmap(R.id.chart_combo, bitmaps.combo)
+        }
+
+        private fun renderCharts(context: Context, charts: Charts, widthPx: Int, heightPx: Int, night: Int): BitmapCache {
+            val target = Settings(context).sleepTargetMinutes / 60.0
+            val avg = charts.sleepHours.average()
+            val deficit = (target - avg).coerceAtLeast(0.0)
+            // Tytuł w dwóch wariantach: deficyt albo cel osiągnięty — w języku telefonu.
+            val title = if (deficit > 0.05) {
+                context.getString(R.string.widget_sleep_title_deficit, one(avg), one(deficit), target.toInt().toString())
+            } else {
+                context.getString(R.string.widget_sleep_title_met, one(avg), target.toInt().toString())
+            }
+            val sleep = Sparkline.renderSleepTiles(
+                charts.sleepLabels, charts.sleepHours, target.toFloat(), title,
+                context.getColor(R.color.widget_charging),
+                context.getColor(R.color.chart_hrv),
+                context.getColor(R.color.widget_low),
+                context.getColor(R.color.widget_text),
+                context.getColor(R.color.widget_dim),
+            )
 
             val strips = ArrayList<ComboChart.Strip>()
-            if (charts.hr.size >= 2) strips += ComboChart.Strip(
+            if (charts.hr.size >= 1) strips += ComboChart.Strip(
                 context.getString(
                     R.string.widget_hr_strip,
                     charts.hr.minOf { it.lo ?: it.v }.toInt().toString(),
                     charts.hr.maxOf { it.hi ?: it.v }.toInt().toString(),
-                    charts.coverage,
                 ),
                 context.getColor(R.color.chart_hr), ComboChart.Mode.BAND, charts.hr,
             )
-            if (charts.spo2.size >= 2) strips += ComboChart.Strip(
+            if (charts.spo2.size >= 1) strips += ComboChart.Strip(
                 context.getString(
                     R.string.widget_spo2_strip,
                     charts.spo2.minOf { it.lo ?: it.v }.toInt().toString(),
@@ -481,15 +512,18 @@ class RingStatusWidget : AppWidgetProvider() {
                 context.getColor(R.color.chart_stress), ComboChart.Mode.DOTS, charts.stress,
             )
 
-            v.setImageViewBitmap(
-                R.id.chart_combo,
+            val combo = if (heightPx > 0) {
                 ComboChart.render(
                     strips, charts.from, charts.to, charts.nights,
                     context.getColor(R.color.widget_text),
                     context.getColor(R.color.widget_dim),
+                    widthPx,
                     heightPx,
-                ),
-            )
+                )
+            } else {
+                Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+            }
+            return BitmapCache(charts, widthPx, heightPx, night, sleep, combo)
         }
 
         private fun one(v: Double): String =
@@ -504,9 +538,6 @@ class RingStatusWidget : AppWidgetProvider() {
             words: RingTileWords,
         ): RemoteViews {
             val v = RemoteViews(context.packageName, R.layout.widget_ring_status_compact)
-            val notRunning = context.getString(R.string.widget_not_running)
-            v.setViewVisibility(R.id.widget_title, if (running) View.GONE else View.VISIBLE)
-            v.setTextViewText(R.id.widget_title, notRunning)
             v.setViewVisibility(R.id.widget_empty, if (tiles.isEmpty()) View.VISIBLE else View.GONE)
             v.setTextViewText(R.id.widget_empty, context.getString(R.string.widget_no_ring))
             ROWS.forEachIndexed { i, row ->
@@ -525,9 +556,13 @@ class RingStatusWidget : AppWidgetProvider() {
                 } else {
                     line.append(battery, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
-                line.append("  ").append(RingTileText.status(t, now, words))
-                RingTileText.hr(t, now, words)?.let { line.append(" · ").append(it) }
-                RingTileText.case(t, now, words)?.let { line.append(" · ").append(it) }
+                if (running) {
+                    line.append("  ").append(RingTileText.status(t, now, words))
+                    RingTileText.hr(t, now, words)?.let { line.append(" · ").append(it) }
+                    RingTileText.case(t, now, words)?.let { line.append(" · ").append(it) }
+                } else {
+                    line.append("  ").append(context.getString(R.string.widget_not_running))
+                }
                 v.setTextViewText(row.line, line)
             }
             v.setOnClickPendingIntent(android.R.id.background, openApp(context))
@@ -540,12 +575,6 @@ class RingStatusWidget : AppWidgetProvider() {
             BatteryTone.NORMAL -> R.color.widget_text
             BatteryTone.UNKNOWN -> R.color.widget_dim
         }
-
-        private fun refresh(context: Context): PendingIntent = PendingIntent.getBroadcast(
-            context, 0,
-            Intent(context, RingStatusWidget::class.java).setAction(ACTION_REFRESH),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
 
         private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
             context, 0,
@@ -566,7 +595,6 @@ class RingStatusWidget : AppWidgetProvider() {
             }
         }
 
-        private const val ACTION_REFRESH = "io.github.ringlink.widget.REFRESH"
         private const val SPAN_LOW = 0xFFE53935.toInt()
         private const val SPAN_CHARGING = 0xFF43A047.toInt()
     }

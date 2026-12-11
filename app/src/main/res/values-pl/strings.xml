@@ -2,7 +2,6 @@
 <resources>
     <!-- Opisy widżetu w selektorze launchera i dla czytników ekranu -->
     <string name="widget_description">Pierścienie i ich etui ładujące: naładowanie, ładowanie, noszenie</string>
-    <string name="widget_refresh">Poproś pierścienie o stan teraz</string>
     <string name="widget_chart_hr">Tętno z ostatnich godzin</string>
     <string name="widget_chart_sleep">Sen z ostatnich siedmiu nocy</string>
     <string name="widget_chart_hrv">Zmienna rytmu tętna z ostatnich godzin</string>

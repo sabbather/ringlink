@@ -1,5 +1,8 @@
 package io.github.ringlink.health
 
+import java.time.Instant
+import java.time.ZoneId
+
 /** One epoch as the detector sees it. */
 data class SleepInput(val counter: Long, val heartRate: Int?, val motion: Int)
 
@@ -58,6 +61,12 @@ object SleepDetector {
      * glued evening, night and morning into single 9- to 14-hour "sessions".
      */
     private const val MIN_SESSION_SECONDS = 90 * 60L
+
+    /** Noc: sesja co najmniej tak długa i zachodząca na godziny [NIGHT_FROM_HOUR]–[NIGHT_TO_HOUR]. */
+    const val MIN_NIGHT_SECONDS = 3 * 3600L
+    const val NIGHT_FROM_HOUR = 22
+    const val NIGHT_TO_HOUR = 8
+    private const val MINUTES_PER_DAY = 24 * 60
 
     fun detect(epochs: List<SleepInput>): List<SleepPeriod> {
         val usable = epochs.filter { it.heartRate != null }.sortedBy { it.counter }
@@ -133,6 +142,27 @@ object SleepDetector {
             if (this[mid] < target) lo = mid + 1 else hi = mid
         }
         return lo
+    }
+
+    /**
+     * Czy wykryta sesja snu jest nocą: trwa co najmniej 3 h i zachodzi na godziny 22–8.
+     *
+     * Bezruch ze spadkiem tętna w ciągu dnia to drzemka, a krótki wieczorem — drzemka na kanapie.
+     * Do Health Connect trafiają jako sen wszystkie sesje z [detect]; na ekranach i na widżecie
+     * liczy się tylko noc, bo drzemka nie jest „ostatnią nocą" i nie należy do średniej snu.
+     *
+     * [anchorSeconds] to kotwica czasu pierścienia (licznik + kotwica = unix sekundy), bo sesje
+     * są w przestrzeni liczników.
+     */
+    fun isNight(period: SleepPeriod, anchorSeconds: Long): Boolean {
+        if (period.seconds < MIN_NIGHT_SECONDS) return false
+        val start = Instant.ofEpochSecond(period.startCounter + anchorSeconds).atZone(ZoneId.systemDefault())
+        // Minuty doby przesunięte tak, by okno nocne zaczynało się od zera.
+        val shifted = (start.hour * 60 + start.minute - NIGHT_FROM_HOUR * 60).mod(MINUTES_PER_DAY)
+        val nightSpan = (NIGHT_TO_HOUR - NIGHT_FROM_HOUR + 24) * 60
+        // Sesja nie jest nocą tylko wtedy, gdy w całości mieści się w godzinach dnia
+        // (od końca okna nocnego do jego początku) i nie zawija się przez północ.
+        return !(shifted >= nightSpan && shifted + period.seconds / 60 <= MINUTES_PER_DAY)
     }
 
     /**
