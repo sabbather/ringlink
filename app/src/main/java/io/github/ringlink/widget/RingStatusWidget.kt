@@ -26,7 +26,10 @@ import io.github.ringlink.health.SleepInput
 import io.github.ringlink.protocol.LiveMode
 import io.github.ringlink.data.AutonomicLoad
 import io.github.ringlink.data.EpochEntity
+import io.github.ringlink.data.LoadBucket
 import io.github.ringlink.data.LoadEpoch
+import io.github.ringlink.data.LoadTrend
+import io.github.ringlink.data.LoadWeek
 import io.github.ringlink.data.RingDao
 import io.github.ringlink.data.RingDatabase
 import io.github.ringlink.data.Settings
@@ -118,8 +121,8 @@ class RingStatusWidget : AppWidgetProvider() {
         /** A live HR reading this fresh is shown as current; older falls back to the latest epoch. */
         private const val HR_STALE_MS = 15 * 60_000L
 
-        /** Wykresy w widżecie pokazują ostatnie tyle godzin. */
-        private const val CHART_HOURS = 12L
+        /** Jeden słupek obciążenia: dwie godziny — do dwunastu na dobę. */
+        private const val LOAD_BUCKET_MS = 2 * 3_600_000L
         private const val BUCKET_MS = 15 * 60_000L
         /** Okno wykresu liczone co kwadrans: przez ten czas ten sam rysunek jest aktualny. */
         private const val CACHE_STEP_MS = 15 * 60_000L
@@ -141,9 +144,12 @@ class RingStatusWidget : AppWidgetProvider() {
             val to: Long,
             val hr: List<ComboChart.Point>,
             val spo2: List<ComboChart.Point>,
-            val hrv: List<ComboChart.Point>,
-            /** Obciążenie: mediana Twojej HRV / HRV tej epoki; 1,0 = Twoja norma. */
-            val load: List<ComboChart.Point>,
+            /** Obciążenie: mediana koszyków 2 h; 1,0 = Twoja norma. */
+            val loadBuckets: List<LoadBucket>,
+            /** Średnia z dzisiejszych koszyków — linia ciągła na wykresie. */
+            val loadAverage: Double?,
+            /** Mediana ostatnich 7 dni i tydzień wcześniej — kafel trendu. */
+            val weekLoad: LoadWeek?,
             val nights: List<ComboChart.Night>,
             val sleepLabels: List<String>,
             val sleepHours: List<Float>,
@@ -368,12 +374,15 @@ class RingStatusWidget : AppWidgetProvider() {
         private suspend fun charts(context: Context, settings: Settings, now: Long): Charts? {
             val primary = settings.primaryAddress ?: return null
             val dao = RingDatabase.get(context).dao()
-            val from = now - CHART_HOURS * 3_600_000
+            // Wykres obejmuje dzisiaj od północy: „średnia dnia” musi dotyczyć tego samego dnia.
+            val zone = ZoneId.systemDefault()
+            val from = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+                .atStartOfDay(zone).toInstant().toEpochMilli()
             val key = runCatching {
                 val e = dao.epochStamp(primary)
                 val l = dao.liveHrStamp(primary)
                 val s = dao.stepStamp()
-                "${e.n}|${e.newest}|${l.n}|${l.newest}|${s.n}|${s.newest}|${from / CACHE_STEP_MS}|" +
+                "${e.n}|${e.newest}|${l.n}|${l.newest}|${s.n}|${s.newest}|${now / CACHE_STEP_MS}|" +
                     "${settings.epochAnchor}|${settings.sleepTargetMinutes}|${settings.stepGoal}"
             }.getOrNull()
             chartCache?.takeIf { it.key == key }?.let { return it.charts }
@@ -402,32 +411,34 @@ class RingStatusWidget : AppWidgetProvider() {
             val hrRaw = epochs.mapNotNull { e -> e.heartRate?.let { ts(e) to it.toFloat() } } +
                 live.map { it.at to it.hr.toFloat() }
             val spo2Raw = epochs.mapNotNull { e -> e.spo2?.let { ts(e) to it.toFloat() } }
-            val hrvDots = epochs.mapNotNull { e -> e.hrvRmssd?.let { ComboChart.Point(ts(e), it.toFloat()) } }
-
-            // Baza obciążenia: 14 dni spoczynku kończące się 12 h temu, żeby bieżąca noc nie
-            // była porównywana sama ze sobą. Bez wystarczającej bazy pasek się nie pojawia.
-            val baselineFrom = now - AutonomicLoad.BASELINE_DAYS * 86_400_000L
-            val baselineTo = now - AutonomicLoad.BASELINE_END_HOURS * 3_600_000L
-            fun loadEpoch(e: EpochEntity) =
-                LoadEpoch(ts(e), e.heartRate, e.hrvRmssd, e.confidence, e.motionSum)
-            val baselineEpochs = dao.epochsForRingSince(primary, baselineFrom / 1000 - settings.epochAnchor)
-                .filter { ts(it) in baselineFrom until baselineTo }
-                .map { loadEpoch(it) }
-            val baseline = AutonomicLoad.baseline(baselineEpochs)
-            val loadDots = baseline?.let { b ->
-                AutonomicLoad.samples(epochs.map { loadEpoch(it) }, b)
-                    .map { ComboChart.Point(it.at, it.load.toFloat()) }
-            } ?: emptyList()
 
             val hr = bucket(hrRaw, BUCKET_MS)
             val spo2 = bucket(spo2Raw, BUCKET_MS)
+
+            // 15 dni: 14 dni normy (kończące się 12 h temu), bieżący tydzień i poprzedni do
+            // strzałki trendu. Baza i ocena liczą się z tych samych, sprawdzonych odczytów.
+            fun loadEpoch(e: EpochEntity) = LoadEpoch(ts(e), e.heartRate, e.hrvRmssd, e.confidence, e.motionSum)
+            val recentFrom = now - (AutonomicLoad.BASELINE_DAYS + 1) * 86_400_000L
+            val recent = dao.epochsForRingSince(primary, recentFrom / 1000 - settings.epochAnchor)
+            val normFrom = now - AutonomicLoad.BASELINE_DAYS * 86_400_000L
+            val normTo = now - AutonomicLoad.BASELINE_END_HOURS * 3_600_000L
+            val baseline = AutonomicLoad.baseline(
+                recent.filter { ts(it) in normFrom until normTo }.map { loadEpoch(it) },
+            )
+            val loadSamples = baseline?.let { b ->
+                AutonomicLoad.samples(recent.map { loadEpoch(it) }, b)
+            } ?: emptyList()
+            val loadBuckets = AutonomicLoad.buckets(loadSamples, from, LOAD_BUCKET_MS)
+            val loadAverage = AutonomicLoad.dayAverage(loadBuckets)
+            val weekLoad = AutonomicLoad.week(loadSamples, now)
 
             val week = sleepWeek(dao, primary, settings, now)
             val stepsToday = stepsToday(dao, steps, now)
             if (epochs.isEmpty() && live.isEmpty() && week.hours.isEmpty() && stepsToday == null) return null
             return Charts(
                 from = from, to = now,
-                hr = hr, spo2 = spo2, hrv = hrvDots, load = loadDots,
+                hr = hr, spo2 = spo2,
+                loadBuckets = loadBuckets, loadAverage = loadAverage, weekLoad = weekLoad,
                 nights = week.nights,
                 sleepLabels = week.labels, sleepHours = week.hours,
                 sleepAverageHours = week.averageHours,
@@ -518,7 +529,8 @@ class RingStatusWidget : AppWidgetProvider() {
             if (charts == null) return
 
             // Kafelki: sen (do trzech nocy) + zawsze kafel kroków, gdy tylko są jakieś dane.
-            val tilesVisible = charts.sleepHours.isNotEmpty() || charts.stepsToday != null
+            val tilesVisible = charts.sleepHours.isNotEmpty() || charts.stepsToday != null ||
+                charts.weekLoad != null
             v.setViewVisibility(R.id.chart_sleep, if (tilesVisible) View.VISIBLE else View.GONE)
 
             // Jeden wykres zbiorczy wypełniający resztę wysokości. Odejmowane są: linie
@@ -555,6 +567,21 @@ class RingStatusWidget : AppWidgetProvider() {
             } else {
                 context.getString(R.string.widget_sleep_title_met, one(avg), target.toInt().toString())
             }
+            // Kafel obciążenia 7 dni: mediana + strzałka wobec poprzedniego tygodnia.
+            // Strzałka pojawia się tylko wtedy, gdy jest z czym porównać.
+            val weekLoad = charts.weekLoad
+            val loadTrend = weekLoad?.let { AutonomicLoad.trend(it.median, it.previous) }
+            val loadArrow = when (loadTrend) {
+                LoadTrend.UP -> "↑"
+                LoadTrend.DOWN -> "↓"
+                LoadTrend.FLAT -> "→"
+                null -> null
+            }
+            val loadArrowColor = when (loadTrend) {
+                LoadTrend.UP -> context.getColor(R.color.widget_low)
+                LoadTrend.DOWN -> context.getColor(R.color.widget_charging)
+                else -> context.getColor(R.color.widget_dim)
+            }
             val sleep = Sparkline.renderSleepTiles(
                 charts.sleepLabels, charts.sleepHours, target.toFloat(), title,
                 context.getColor(R.color.widget_charging),
@@ -567,6 +594,13 @@ class RingStatusWidget : AppWidgetProvider() {
                 stepsTitle = context.getString(R.string.widget_steps_tile),
                 stepColor = context.getColor(R.color.widget_steps),
                 stepMetColor = context.getColor(R.color.widget_steps_goal),
+                loadText = weekLoad?.let {
+                    String.format(Locale.getDefault(), "%.2f", it.median) + "×"
+                },
+                loadArrow = loadArrow,
+                loadArrowColor = loadArrowColor,
+                loadTitle = context.getString(R.string.widget_load7_tile),
+                loadColor = context.getColor(R.color.chart_load),
             )
 
             val strips = ArrayList<ComboChart.Strip>()
@@ -586,22 +620,23 @@ class RingStatusWidget : AppWidgetProvider() {
                 ),
                 context.getColor(R.color.chart_spo2), ComboChart.Mode.BAND, charts.spo2,
             )
-            if (charts.hrv.size >= 2) strips += ComboChart.Strip(
-                context.getString(
-                    R.string.widget_hrv_strip,
-                    charts.hrv.map { it.v }.average().toInt().toString(),
-                    charts.hrv.size.toString(),
-                ),
-                context.getColor(R.color.chart_hrv), ComboChart.Mode.DOTS, charts.hrv,
-            )
-            // Bez HRV w oknie nie ma czego liczyć — pasek znika zamiast pokazywać zero.
-            if (charts.load.size >= 2) strips += ComboChart.Strip(
-                context.getString(
-                    R.string.widget_load_strip,
-                    String.format(Locale.getDefault(), "%.2f", charts.load.map { it.v }.average()),
-                ),
-                context.getColor(R.color.chart_load), ComboChart.Mode.DOTS, charts.load,
-            )
+            // Obciążenie: słupki 2 h, średnia dnia (ciągła) i norma 1,00× (przerywana).
+            // Bez bazy nie ma czego liczyć — pasek znika zamiast pokazywać zero.
+            charts.loadAverage?.let { average ->
+                strips += ComboChart.Strip(
+                    context.getString(
+                        R.string.widget_load_strip,
+                        String.format(Locale.getDefault(), "%.2f", average),
+                    ),
+                    context.getColor(R.color.chart_load),
+                    ComboChart.Mode.BARS,
+                    charts.loadBuckets.map { ComboChart.Point(it.at, it.load.toFloat()) },
+                    listOf(
+                        ComboChart.Ref(average.toFloat(), context.getColor(R.color.chart_load), dashed = false),
+                        ComboChart.Ref(1f, context.getColor(R.color.widget_dim), dashed = true),
+                    ),
+                )
+            }
 
             val combo = if (heightPx > 0) {
                 ComboChart.render(

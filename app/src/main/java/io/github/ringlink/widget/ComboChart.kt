@@ -47,15 +47,19 @@ object ComboChart {
     private const val HOUR_ALPHA = 38
     private const val SIX_HOUR_ALPHA = 74
 
-    enum class Mode { BAND, DOTS }
+    enum class Mode { BAND, DOTS, BARS }
 
     data class Point(val t: Long, val v: Float, val lo: Float? = null, val hi: Float? = null)
+
+    /** A horizontal reference line, e.g. today's average or the wearer's 1.00× norm. */
+    data class Ref(val value: Float, val color: Int, val dashed: Boolean)
 
     data class Strip(
         val title: String,
         val color: Int,
         val mode: Mode,
         val points: List<Point>,
+        val refs: List<Ref> = emptyList(),
     )
 
     data class Night(val from: Long, val to: Long)
@@ -157,13 +161,16 @@ object ComboChart {
 
             val vals = s.points.map { it.v }
             if (vals.isEmpty()) return@forEachIndexed
+            // Bars read from zero — a bar starting at 0.9 would exaggerate every wobble around
+            // the norm. Reference lines are part of the range, so 1.00× is always on screen.
+            val low = if (s.mode == Mode.BARS) 0f else s.points.minOf { it.lo ?: it.v }
+            val high = maxOf(
+                s.points.maxOf { it.hi ?: it.v },
+                s.refs.maxOfOrNull { it.value } ?: Float.NEGATIVE_INFINITY,
+            ).coerceAtLeast(low + 0.2f)
             // Im niższy pasek, tym mniej znaczników mieści się na osi bez stykania się.
             val maxTicks = ((chartBottom - chartTop) / 48f).toInt().coerceIn(2, 5)
-            val ticks = ChartAxis.niceTicks(
-                s.points.minOf { it.lo ?: it.v },
-                s.points.maxOf { it.hi ?: it.v },
-                maxTicks,
-            )
+            val ticks = ChartAxis.niceTicks(low, high, maxTicks)
             val min = ticks.first()
             val max = ticks.last()
             val span = (max - min).coerceAtLeast(0.001f)
@@ -179,17 +186,58 @@ object ComboChart {
             }
 
             // Puste pasy per metryka: HR/SpO₂ od pół godziny, rzadkie punkty dopiero od 3 h.
-            val gapMs = if (s.mode == Mode.BAND) DENSE_GAP_MS else BRIDGE_GAP_MS
-            ChartAxis.missingSpans(from, to, s.points.map { it.t }, gapMs).forEach { span ->
-                canvas.drawRect(x(span[0]), chartTop, x(span[1]), chartBottom, noDataPaint)
+            // Słupki same pokazują brak danych — puste miejsce między nimi nie jest „dziurą”.
+            if (s.mode != Mode.BARS) {
+                val gapMs = if (s.mode == Mode.BAND) DENSE_GAP_MS else BRIDGE_GAP_MS
+                ChartAxis.missingSpans(from, to, s.points.map { it.t }, gapMs).forEach { span ->
+                    canvas.drawRect(x(span[0]), chartTop, x(span[1]), chartBottom, noDataPaint)
+                }
             }
 
             when (s.mode) {
                 Mode.BAND -> drawBand(canvas, s, ::x, ::y, s.color)
                 Mode.DOTS -> drawDots(canvas, s, ::x, ::y, s.color)
+                Mode.BARS -> drawBars(canvas, s, ::x, ::y, from, to, plotWidth)
+            }
+
+            s.refs.forEach { ref ->
+                val paint = paint(ref.color, 220, 2.5f).apply {
+                    if (ref.dashed) pathEffect = DashPathEffect(floatArrayOf(12f, 9f), 0f)
+                }
+                val py = y(ref.value)
+                canvas.drawLine(LEFT, py, plotRight, py, paint)
             }
         }
         return bmp
+    }
+
+    /**
+     * Slupki: szerokość jednego koszyka minus margines, podstawa na zerze. Koszyk bez odczytu
+     * po prostu nie ma słupka.
+     */
+    private fun drawBars(
+        canvas: Canvas,
+        s: Strip,
+        x: (Long) -> Float,
+        y: (Float) -> Float,
+        from: Long,
+        to: Long,
+        plotWidth: Float,
+    ) {
+        if (s.points.isEmpty() || to <= from) return
+        val step = s.points.zipWithNext()
+            .map { (a, b) -> b.t - a.t }
+            .filter { it > 0 }
+            .minOrNull()
+        val slotPx = if (step != null) plotWidth * step.toFloat() / (to - from) else plotWidth / s.points.size
+        val half = (slotPx * 0.38f).coerceAtLeast(1.5f)
+        val paint = paint(s.color, 220, 0f, fill = true)
+        val base = y(0f)
+        s.points.forEach { p ->
+            val cx = x(p.t)
+            val top = y(p.v).coerceAtMost(base - 1f)
+            canvas.drawRoundRect(cx - half, top, cx + half, base, 4f, 4f, paint)
+        }
     }
 
     /** Czy pełna godzina [t] to 00, 06, 12 albo 18 — te linie są wyraźniejsze. */

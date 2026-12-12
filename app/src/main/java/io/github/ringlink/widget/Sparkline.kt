@@ -222,15 +222,21 @@ object Sparkline {
         stepsTitle: String = "",
         stepColor: Int = 0xFF1E88E5.toInt(),
         stepMetColor: Int = 0xFF43A047.toInt(),
+        /** Kafel obciążenia 7 dni: wartość, strzałka trendu i tytuł; null = brak kafla. */
+        loadText: String? = null,
+        loadArrow: String? = null,
+        loadArrowColor: Int = 0,
+        loadTitle: String = "",
+        loadColor: Int = 0xFFAD1457.toInt(),
     ): Bitmap {
         val bmp = Bitmap.createBitmap(W, 240, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
-        // Bez nocy i bez kroków nie ma czego rysować; sam kafel kroków ma sens.
-        if (hours.isEmpty() && stepsToday == null) return bmp
+        // Bez nocy, kroków i obciążenia nie ma czego rysować; sam kafel kroków ma sens.
+        if (hours.isEmpty() && stepsToday == null && loadText == null) return bmp
 
-        // Kafel kroków jest zawsze ostatni, więc liczba kafli to noce + 1.
-        val n = hours.size + 1
+        // Kafel kroków jest zawsze, obciążenie dochodzi jako ostatnie, gdy jest co pokazać.
+        val n = hours.size + 1 + if (loadText != null) 1 else 0
         val gap = 10f
         if (title != null) {
             canvas.drawText(title, 18f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -318,6 +324,34 @@ object Sparkline {
                     left, barTop, left + (right - left) * fraction, barTop + barH,
                     barH / 2, barH / 2, fill,
                 )
+            }
+        }
+        // Obciążenie 7 dni: mediana względem własnej normy (1,00×). Strzałka pokazuje zmianę
+        // wobec poprzedniego tygodnia; bez drugiego tygodnia jej nie ma.
+        if (loadText != null) {
+            val loadX = pad + (hours.size + 1) * (tileW + gap)
+            bg.color = loadColor
+            bg.alpha = 45
+            canvas.drawRoundRect(loadX, top, loadX + tileW, top + tileH, 18f, 18f, bg)
+            canvas.drawText(
+                loadTitle, loadX + tileW / 2, top + 38f,
+                Paint(dayPaint).apply { textSize = 22f },
+            )
+
+            val value = Paint(hourPaint).apply { textSize = 42f }
+            while (value.measureText(loadText) > tileW - 34f && value.textSize > 24f) {
+                value.textSize -= 2f
+            }
+            val arrow = loadArrow ?: ""
+            val arrowPaint = Paint(value).apply {
+                color = loadArrowColor
+                textSize = value.textSize * 0.9f
+            }
+            val arrowW = if (arrow.isEmpty()) 0f else arrowPaint.measureText(arrow) + 6f
+            val start = loadX + tileW / 2 - (value.measureText(loadText) + arrowW) / 2
+            canvas.drawText(loadText, start, top + 106f, value)
+            if (arrow.isNotEmpty()) {
+                canvas.drawText(arrow, start + value.measureText(loadText) + 6f, top + 106f, arrowPaint)
             }
         }
         return bmp

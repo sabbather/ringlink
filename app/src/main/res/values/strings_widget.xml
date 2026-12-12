@@ -19,8 +19,8 @@
     <string name="widget_steps_tile">STEPS · TODAY</string>
     <string name="widget_hr_strip">HR %1$s–%2$s</string>
     <string name="widget_spo2_strip">SpO₂ %1$s–%2$s%%</string>
-    <string name="widget_hrv_strip">HRV avg %1$s ms · %2$s points</string>
-    <string name="widget_load_strip">load %s×</string>
+    <string name="widget_load_strip">load %1$s× · norm 1.00×</string>
+    <string name="widget_load7_tile">7-DAY LOAD</string>
 
     <!-- Quick Settings tiles -->
     <string name="tile_coffee">Coffee</string>
