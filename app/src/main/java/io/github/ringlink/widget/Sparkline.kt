@@ -3,6 +3,7 @@ package io.github.ringlink.widget
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import java.text.SimpleDateFormat
@@ -352,6 +353,97 @@ object Sparkline {
             canvas.drawText(loadText, start, top + 106f, value)
             if (arrow.isNotEmpty()) {
                 canvas.drawText(arrow, start + value.measureText(loadText) + 6f, top + 106f, arrowPaint)
+            }
+        }
+        return bmp
+    }
+
+    /**
+     * Kafel obciążenia na całą szerokość: mediana 7 dni, strzałka trendu i siedem mini-słupków
+     * dni. Dzień bez odczytów zostaje pusty — nie jest zerem, tak samo jak na wykresie.
+     */
+    fun renderLoadTile(
+        title: String,
+        value: String,
+        arrow: String?,
+        arrowColor: Int,
+        days: List<Float?>,
+        color: Int,
+        textColor: Int,
+        dimColor: Int,
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(W, 240, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.TRANSPARENT)
+
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            alpha = 45
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(18f, 20f, W - 18f, 220f, 18f, 18f, bg)
+
+        canvas.drawText(
+            title, 40f, 56f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = dimColor
+                textSize = 24f
+                isFakeBoldText = true
+            },
+        )
+
+        val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = textColor
+            textSize = 58f
+            isFakeBoldText = true
+        }
+        canvas.drawText(value, 40f, 150f, valuePaint)
+        if (!arrow.isNullOrEmpty()) {
+            canvas.drawText(
+                arrow,
+                40f + valuePaint.measureText(value) + 10f, 150f,
+                Paint(valuePaint).apply {
+                    this.color = arrowColor
+                    textSize = 42f
+                },
+            )
+        }
+
+        if (days.isNotEmpty()) {
+            val left = 380f
+            val right = W - 50f
+            val top = 72f
+            val bottom = 186f
+            val slot = (right - left) / days.size
+            val barW = slot * 0.55f
+            val hi = maxOf(1.5f, (days.filterNotNull().maxOrNull() ?: 1f) * 1.1f)
+            fun y(v: Float) = bottom - (bottom - top) * ((v / hi).coerceIn(0f, 1f))
+
+            // Norma 1,00× jako cienka linia przerywana — tło dla słupków.
+            val norm = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = dimColor
+                strokeWidth = 2f
+                style = Paint.Style.STROKE
+                pathEffect = DashPathEffect(floatArrayOf(10f, 8f), 0f)
+            }
+            canvas.drawLine(left, y(1f), right, y(1f), norm)
+
+            val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                style = Paint.Style.FILL
+            }
+            val missing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = dimColor
+                alpha = 90
+                style = Paint.Style.FILL
+            }
+            days.forEachIndexed { i, day ->
+                val cx = left + slot * i + slot / 2
+                if (day == null) {
+                    canvas.drawRect(cx - 1.5f, bottom - 6f, cx + 1.5f, bottom, missing)
+                } else {
+                    canvas.drawRoundRect(cx - barW / 2, y(day), cx + barW / 2, bottom, 5f, 5f, bar)
+                }
             }
         }
         return bmp

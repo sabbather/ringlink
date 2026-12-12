@@ -27,9 +27,12 @@ import io.github.ringlink.protocol.LiveMode
 import io.github.ringlink.data.AutonomicLoad
 import io.github.ringlink.data.EpochEntity
 import io.github.ringlink.data.LoadBucket
+import io.github.ringlink.data.LoadDay
 import io.github.ringlink.data.LoadEpoch
 import io.github.ringlink.data.LoadTrend
 import io.github.ringlink.data.LoadWeek
+import io.github.ringlink.data.Spo2Rules
+import io.github.ringlink.data.Stillness
 import io.github.ringlink.data.RingDao
 import io.github.ringlink.data.RingDatabase
 import io.github.ringlink.data.Settings
@@ -150,6 +153,8 @@ class RingStatusWidget : AppWidgetProvider() {
             val loadAverage: Double?,
             /** Mediana ostatnich 7 dni i tydzień wcześniej — kafel trendu. */
             val weekLoad: LoadWeek?,
+            /** Mediana każdego z siedmiu dni — mini-słupki na kaflu. */
+            val loadDays: List<LoadDay>,
             val nights: List<ComboChart.Night>,
             val sleepLabels: List<String>,
             val sleepHours: List<Float>,
@@ -344,7 +349,10 @@ class RingStatusWidget : AppWidgetProvider() {
             val widthPx: Int,
             val heightPx: Int,
             val night: Int,
+            val twoRows: Boolean,
             val sleep: Bitmap,
+            /** Kafel obciążenia na całą szerokość; null w trybie jednego rzędu. */
+            val tiles2: Bitmap?,
             val combo: Bitmap,
         )
 
@@ -406,20 +414,29 @@ class RingStatusWidget : AppWidgetProvider() {
 
             fun ts(e: EpochEntity) = (e.counter + settings.epochAnchor) * 1000L
 
-            // Pomiary tętna z telefonu trafiają do tych samych koszyków co epoki.
-            val live = dao.liveHrSince(primary, from)
-            val hrRaw = epochs.mapNotNull { e -> e.heartRate?.let { ts(e) to it.toFloat() } } +
-                live.map { it.at to it.hr.toFloat() }
-            val spo2Raw = epochs.mapNotNull { e -> e.spo2?.let { ts(e) to it.toFloat() } }
-
-            val hr = bucket(hrRaw, BUCKET_MS)
-            val spo2 = bucket(spo2Raw, BUCKET_MS)
-
             // 15 dni: 14 dni normy (kończące się 12 h temu), bieżący tydzień i poprzedni do
             // strzałki trendu. Baza i ocena liczą się z tych samych, sprawdzonych odczytów.
             fun loadEpoch(e: EpochEntity) = LoadEpoch(ts(e), e.heartRate, e.hrvRmssd, e.confidence, e.motionSum)
             val recentFrom = now - (AutonomicLoad.BASELINE_DAYS + 1) * 86_400_000L
             val recent = dao.epochsForRingSince(primary, recentFrom / 1000 - settings.epochAnchor)
+            val stillMax = Stillness.max(recent.map { it.motionSum })
+
+            // SpO₂ tylko z dobrych, nieruchomych epok: 87% przy confidence 2 i ruchu 175 to
+            // artefakt, a nie saturacja. Prawdziwy dołek nocny (79%, confidence 9–10) zostaje.
+            val spo2Raw = if (stillMax == null) emptyList() else epochs.mapNotNull { e ->
+                val value = e.spo2 ?: return@mapNotNull null
+                if (!Spo2Rules.usable(e.confidence, e.motionSum, stillMax)) return@mapNotNull null
+                ts(e) to value.toFloat()
+            }
+
+            // Pomiary tętna z telefonu trafiają do tych samych koszyków co epoki.
+            val live = dao.liveHrSince(primary, from)
+            val hrRaw = epochs.mapNotNull { e -> e.heartRate?.let { ts(e) to it.toFloat() } } +
+                live.map { it.at to it.hr.toFloat() }
+
+            val hr = bucket(hrRaw, BUCKET_MS)
+            val spo2 = bucket(spo2Raw, BUCKET_MS)
+
             val normFrom = now - AutonomicLoad.BASELINE_DAYS * 86_400_000L
             val normTo = now - AutonomicLoad.BASELINE_END_HOURS * 3_600_000L
             val baseline = AutonomicLoad.baseline(
@@ -432,6 +449,17 @@ class RingStatusWidget : AppWidgetProvider() {
             val loadAverage = AutonomicLoad.dayAverage(loadBuckets)
             val weekLoad = AutonomicLoad.week(loadSamples, now)
 
+            // Siedem lokalnych dób do mini-słupków; granice liczone jawnie, więc zmiana czasu
+            // nie przesuwa słupków o godzinę.
+            val zone = ZoneId.systemDefault()
+            val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+            val daySpans = (6 downTo 0).map { back ->
+                val day = today.minusDays(back.toLong())
+                day.atStartOfDay(zone).toInstant().toEpochMilli() to
+                    day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            }
+            val loadDays = AutonomicLoad.days(loadSamples, daySpans)
+
             val week = sleepWeek(dao, primary, settings, now)
             val stepsToday = stepsToday(dao, steps, now)
             if (epochs.isEmpty() && live.isEmpty() && week.hours.isEmpty() && stepsToday == null) return null
@@ -439,6 +467,7 @@ class RingStatusWidget : AppWidgetProvider() {
                 from = from, to = now,
                 hr = hr, spo2 = spo2,
                 loadBuckets = loadBuckets, loadAverage = loadAverage, weekLoad = weekLoad,
+                loadDays = loadDays,
                 nights = week.nights,
                 sleepLabels = week.labels, sleepHours = week.hours,
                 sleepAverageHours = week.averageHours,
@@ -533,11 +562,18 @@ class RingStatusWidget : AppWidgetProvider() {
                 charts.weekLoad != null
             v.setViewVisibility(R.id.chart_sleep, if (tilesVisible) View.VISIBLE else View.GONE)
 
+            // Drugi rząd tylko na tyle wysokiego widżetu, żeby wykres jeszcze oddychał.
+            // Na niskim obciążenie wraca do pierwszego rzędu (pięć kafli).
+            val twoRows = WidgetSpace.twoTileRows(maxHeightDp, rows, tilesVisible)
+            v.setViewVisibility(R.id.chart_tiles2, if (twoRows) View.VISIBLE else View.GONE)
+
             // Jeden wykres zbiorczy wypełniający resztę wysokości. Odejmowane są: linie
             // pierścieni, kafelki snu i wewnętrzne odstępy układu (po 12 dp z każdej strony).
             val wDp = (if (maxWidthDp > 0) maxWidthDp else 360) - 24
-            val availableDp = (if (maxHeightDp > 0) maxHeightDp else 720) -
-                (36 + 40 * rows.coerceAtLeast(1)) - (if (tilesVisible) 88 else 0) - 12 - 24
+            val availableDp = WidgetSpace.availableDp(
+                maxHeightDp, rows,
+                tileRows = if (!tilesVisible) 0 else if (twoRows) 2 else 1,
+            )
             val comboVisible = availableDp >= 200
             v.setViewVisibility(R.id.chart_combo, if (comboVisible) View.VISIBLE else View.GONE)
             val density = context.resources.displayMetrics.density
@@ -547,16 +583,25 @@ class RingStatusWidget : AppWidgetProvider() {
 
             // Te same dane, wysokość i motyw: bitmapy są gotowe, nie rysujemy ich ponownie.
             val cached = bitmapCache?.takeIf {
-                it.charts === charts && it.widthPx == widthPx && it.heightPx == heightPx && it.night == night
+                it.charts === charts && it.widthPx == widthPx && it.heightPx == heightPx &&
+                    it.night == night && it.twoRows == twoRows
             }
             val bitmaps = cached
-                ?: renderCharts(context, charts, widthPx, heightPx, night).also { bitmapCache = it }
+                ?: renderCharts(context, charts, widthPx, heightPx, night, twoRows).also { bitmapCache = it }
 
             if (tilesVisible) v.setImageViewBitmap(R.id.chart_sleep, bitmaps.sleep)
+            bitmaps.tiles2?.let { v.setImageViewBitmap(R.id.chart_tiles2, it) }
             if (comboVisible) v.setImageViewBitmap(R.id.chart_combo, bitmaps.combo)
         }
 
-        private fun renderCharts(context: Context, charts: Charts, widthPx: Int, heightPx: Int, night: Int): BitmapCache {
+        private fun renderCharts(
+            context: Context,
+            charts: Charts,
+            widthPx: Int,
+            heightPx: Int,
+            night: Int,
+            twoRows: Boolean,
+        ): BitmapCache {
             val target = Settings(context).sleepTargetMinutes / 60.0
             val avg = charts.sleepAverageHours.toDouble()
             val deficit = (target - avg).coerceAtLeast(0.0)
@@ -594,14 +639,30 @@ class RingStatusWidget : AppWidgetProvider() {
                 stepsTitle = context.getString(R.string.widget_steps_tile),
                 stepColor = context.getColor(R.color.widget_steps),
                 stepMetColor = context.getColor(R.color.widget_steps_goal),
-                loadText = weekLoad?.let {
+                loadText = if (twoRows) null else weekLoad?.let {
                     String.format(Locale.getDefault(), "%.2f", it.median) + "×"
                 },
-                loadArrow = loadArrow,
+                loadArrow = if (twoRows) null else loadArrow,
                 loadArrowColor = loadArrowColor,
                 loadTitle = context.getString(R.string.widget_load7_tile),
                 loadColor = context.getColor(R.color.chart_load),
             )
+
+            // Drugi rząd: obciążenie na całą szerokość z siedmioma mini-słupkami dni.
+            val loadRow = if (twoRows && weekLoad != null) {
+                Sparkline.renderLoadTile(
+                    title = context.getString(R.string.widget_load7_tile),
+                    value = String.format(Locale.getDefault(), "%.2f", weekLoad.median) + "×",
+                    arrow = loadArrow,
+                    arrowColor = loadArrowColor,
+                    days = charts.loadDays.map { it.median?.toFloat() },
+                    color = context.getColor(R.color.chart_load),
+                    textColor = context.getColor(R.color.widget_text),
+                    dimColor = context.getColor(R.color.widget_dim),
+                )
+            } else {
+                null
+            }
 
             val strips = ArrayList<ComboChart.Strip>()
             if (charts.hr.size >= 1) strips += ComboChart.Strip(
@@ -649,7 +710,7 @@ class RingStatusWidget : AppWidgetProvider() {
             } else {
                 Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
             }
-            return BitmapCache(charts, widthPx, heightPx, night, sleep, combo)
+            return BitmapCache(charts, widthPx, heightPx, night, twoRows, sleep, loadRow, combo)
         }
 
         private fun one(v: Double): String =

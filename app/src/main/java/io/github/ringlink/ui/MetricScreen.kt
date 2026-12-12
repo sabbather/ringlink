@@ -18,6 +18,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.ringlink.R
 import io.github.ringlink.data.EpochEntity
+import io.github.ringlink.data.Spo2Rules
+import io.github.ringlink.data.Stillness
 import io.github.ringlink.data.Metric
 import io.github.ringlink.data.MetricBucket
 import io.github.ringlink.data.MetricPoint
@@ -43,8 +45,17 @@ fun MetricScreen(
     // Tętno: epoki + pomiary z auto-pomiaru (w bazie telefonu), bo epoki przychodzą dopiero
     // przy synchronizacji — bez nich wykres ma dziurę od ostatniego synca do teraz.
     val liveHr by vm.liveHr.collectAsState()
-    val points = remember(rows, metric, anchor, liveHr) {
-        val fromEpochs = Metrics.points(rows, metric, anchor)
+    // SpO₂: odrzucamy epoki o niskiej pewności i w ruchu, jak w widżecie — inaczej wykres
+    // pokazuje dołki, których nie było (87% przy confidence 2 i ruchu 175 to artefakt).
+    val spo2Rows = remember(rows) {
+        if (rows.isEmpty()) rows else {
+            val still = Stillness.max(rows.map { it.motionSum }) ?: return@remember rows
+            rows.filter { Spo2Rules.usable(it.confidence, it.motionSum, still) }
+        }
+    }
+    val points = remember(rows, spo2Rows, metric, anchor, liveHr) {
+        val source = if (metric == Metric.SPO2) spo2Rows else rows
+        val fromEpochs = Metrics.points(source, metric, anchor)
         if (metric != Metric.HR) fromEpochs
         else (fromEpochs + liveHr.map { MetricPoint(it.at, it.hr.toFloat()) }).sortedBy { it.t }
     }

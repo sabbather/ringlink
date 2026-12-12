@@ -17,6 +17,18 @@
         android:contentDescription="@string/widget_chart_sleep"
         android:scaleType="fitXY" />
 
+    <!-- Drugi rząd kafli (obciążenie 7 dni na całą szerokość); widoczny tylko na
+         wystarczająco wysokim widżecie — decyzja w WidgetSpace. -->
+    <ImageView
+        android:id="@+id/chart_tiles2"
+        android:layout_width="match_parent"
+        android:layout_height="84dp"
+        android:layout_marginTop="4dp"
+        android:adjustViewBounds="true"
+        android:contentDescription="@string/widget_chart_load"
+        android:scaleType="fitXY"
+        android:visibility="gone" />
+
     <ImageView
         android:id="@+id/chart_combo"
         android:layout_width="match_parent"
