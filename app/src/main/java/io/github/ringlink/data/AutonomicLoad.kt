@@ -31,6 +31,14 @@ data class LoadSample(
     val hr: Int?,
 )
 
+/** Median load of one time slot; [at] is the slot's centre, so a bar sits where it happened. */
+data class LoadBucket(val at: Long, val load: Double, val samples: Int)
+
+/** Median load of the last week, and of the week before it — for a trend arrow. */
+data class LoadWeek(val median: Double, val previous: Double?)
+
+enum class LoadTrend { UP, DOWN, FLAT }
+
 /**
  * Obciążenie autonomiczne — HRV w spoczynku względem własnej normy.
  *
@@ -105,6 +113,52 @@ object AutonomicLoad {
     fun usable(e: LoadEpoch, stillMax: Int): Boolean {
         val rmssd = e.rmssd ?: return false
         return rmssd in 1..MAX_RMSSD && e.confidence >= MIN_CONFIDENCE && e.motion <= stillMax
+    }
+
+    /**
+     * Median load per slot from [from] on, aligned to [bucketMs]. A slot with no readings is
+     * absent, never zero: the ring reports nothing on a table and that is not "low load".
+     */
+    fun buckets(samples: List<LoadSample>, from: Long, bucketMs: Long): List<LoadBucket> {
+        if (samples.isEmpty() || bucketMs <= 0) return emptyList()
+        return samples.asSequence()
+            .filter { it.at >= from }
+            .groupBy { (it.at - from) / bucketMs }
+            .toSortedMap()
+            .map { (slot, rows) ->
+                LoadBucket(
+                    at = from + slot * bucketMs + bucketMs / 2,
+                    load = median(rows.map { it.load }),
+                    samples = rows.size,
+                )
+            }
+    }
+
+    /** Mean of the slots that have data; empty slots are skipped rather than counted as zero. */
+    fun dayAverage(buckets: List<LoadBucket>): Double? =
+        buckets.takeIf { it.isNotEmpty() }?.map { it.load }?.average()
+
+    /** Median of the last [days] days, plus the same for the days before, when there are any. */
+    fun week(samples: List<LoadSample>, now: Long, days: Int = 7): LoadWeek? {
+        val span = days * 86_400_000L
+        val current = samples.filter { it.at in (now - span) until now }
+        if (current.isEmpty()) return null
+        val earlier = samples.filter { it.at in (now - 2 * span) until (now - span) }
+        return LoadWeek(
+            median = median(current.map { it.load }),
+            previous = earlier.takeIf { it.isNotEmpty() }?.let { median(it.map { row -> row.load }) },
+        )
+    }
+
+    /** Five per cent is the noise band; smaller moves are not called a trend. */
+    fun trend(current: Double, previous: Double?): LoadTrend? {
+        if (previous == null || previous <= 0.0) return null
+        val change = current / previous
+        return when {
+            change > 1.05 -> LoadTrend.UP
+            change < 0.95 -> LoadTrend.DOWN
+            else -> LoadTrend.FLAT
+        }
     }
 
     /** Upper median, so an even count needs no interpolation between two different readings. */

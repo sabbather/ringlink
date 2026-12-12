@@ -62,4 +62,58 @@ class AutonomicLoadTest {
         val samples = AutonomicLoad.samples(listOf(e(rmssd = null), e(rmssd = 30, confidence = 0)), baseline)
         assertTrue(samples.isEmpty())
     }
+
+    private fun sample(at: Long, load: Double) = LoadSample(at, load, null, 40, 60)
+
+    @Test fun `bars group by two hours and skip empty slots`() {
+        val h = 3_600_000L
+        val samples = listOf(
+            sample(10 * 60_000L, 1.0),
+            sample(70 * 60_000L, 0.6),
+            sample(90 * 60_000L, 1.4),
+            sample(2 * h + 10 * 60_000L, 0.8),
+        )
+        val buckets = AutonomicLoad.buckets(samples, from = 0L, bucketMs = 2 * h)
+        assertEquals(2, buckets.size)
+        assertEquals(1.0, buckets[0].load, 1e-9)
+        assertEquals(3, buckets[0].samples)
+        assertEquals(h, buckets[0].at)
+        assertEquals(3 * h, buckets[1].at)
+        // Brak koszyka między 02:00 a 04:00 nie jest zerem — po prostu go nie ma.
+        assertEquals(2, AutonomicLoad.buckets(samples, 0L, 2 * h).size)
+    }
+
+    @Test fun `the day average ignores empty slots`() {
+        val buckets = listOf(
+            LoadBucket(at = 1, load = 1.2, samples = 3),
+            LoadBucket(at = 2, load = 0.8, samples = 2),
+        )
+        assertEquals(1.0, AutonomicLoad.dayAverage(buckets)!!, 1e-9)
+        assertNull(AutonomicLoad.dayAverage(emptyList()))
+    }
+
+    @Test fun `the week compares against the week before`() {
+        val day = 86_400_000L
+        val now = 100 * day
+        val samples = listOf(
+            sample(now - day, 1.2),
+            sample(now - 2 * day, 1.0),
+            sample(now - 3 * day, 0.8),
+            sample(now - 8 * day, 0.8),
+            sample(now - 9 * day, 0.6),
+            sample(now - 10 * day, 0.4),
+        )
+        val week = AutonomicLoad.week(samples, now)!!
+        assertEquals(1.0, week.median, 1e-9)
+        assertEquals(0.6, week.previous!!, 1e-9)
+        assertEquals(LoadTrend.UP, AutonomicLoad.trend(week.median, week.previous))
+        assertNull(AutonomicLoad.week(emptyList(), now))
+    }
+
+    @Test fun `a small weekly move is not called a trend`() {
+        assertEquals(LoadTrend.FLAT, AutonomicLoad.trend(1.02, 1.0))
+        assertEquals(LoadTrend.DOWN, AutonomicLoad.trend(0.9, 1.0))
+        assertNull(AutonomicLoad.trend(1.0, null))
+        assertNull(AutonomicLoad.trend(1.0, 0.0))
+    }
 }
