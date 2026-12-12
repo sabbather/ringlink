@@ -37,6 +37,9 @@ data class LoadBucket(val at: Long, val load: Double, val samples: Int)
 /** Median load of the last week, and of the week before it — for a trend arrow. */
 data class LoadWeek(val median: Double, val previous: Double?)
 
+/** One calendar day's median load; null when nothing was measured that day. */
+data class LoadDay(val start: Long, val end: Long, val median: Double?)
+
 enum class LoadTrend { UP, DOWN, FLAT }
 
 /**
@@ -67,19 +70,10 @@ object AutonomicLoad {
     /** Below this the ring itself doubts the epoch; measured data runs 0–10. */
     const val MIN_CONFIDENCE = 3
 
-    /** Stillness floor: the 10th percentile of motion plus a margin, as in sleep detection. */
-    const val STILL_PERCENTILE = 10
-    const val STILL_MARGIN = 10
-
     private const val MAX_RMSSD = 250
 
     /** A silence threshold derived from the data, so firmware with a different floor still works. */
-    fun stillMax(epochs: List<LoadEpoch>): Int? {
-        if (epochs.isEmpty()) return null
-        val sorted = epochs.map { it.motion }.sorted()
-        val floor = sorted[(sorted.size * STILL_PERCENTILE / 100).coerceAtMost(sorted.size - 1)]
-        return floor + STILL_MARGIN
-    }
+    fun stillMax(epochs: List<LoadEpoch>): Int? = Stillness.max(epochs.map { it.motion })
 
     /** The wearer's own resting norm, or null when there is not enough trustworthy rest yet. */
     fun baseline(epochs: List<LoadEpoch>): LoadBaseline? {
@@ -149,6 +143,20 @@ object AutonomicLoad {
             previous = earlier.takeIf { it.isNotEmpty() }?.let { median(it.map { row -> row.load }) },
         )
     }
+
+    /**
+     * Median per calendar day, for the mini-bars on the tile. [spans] are explicit day bounds,
+     * so daylight-saving days do not drift; a day without readings is null, not zero.
+     */
+    fun days(samples: List<LoadSample>, spans: List<Pair<Long, Long>>): List<LoadDay> =
+        spans.map { (start, end) ->
+            val rows = samples.filter { it.at in start until end }
+            LoadDay(
+                start = start,
+                end = end,
+                median = rows.takeIf { it.isNotEmpty() }?.let { median(it.map { row -> row.load }) },
+            )
+        }
 
     /** Five per cent is the noise band; smaller moves are not called a trend. */
     fun trend(current: Double, previous: Double?): LoadTrend? {

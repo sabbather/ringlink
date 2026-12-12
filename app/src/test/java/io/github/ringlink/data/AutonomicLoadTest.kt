@@ -116,4 +116,19 @@ class AutonomicLoadTest {
         assertNull(AutonomicLoad.trend(1.0, null))
         assertNull(AutonomicLoad.trend(1.0, 0.0))
     }
+
+    @Test fun `days keep gaps as null and use explicit boundaries`() {
+        val day = 86_400_000L
+        val samples = listOf(
+            sample(10_000, 1.2),
+            sample(day + 20_000, 0.8),
+            sample(day + 60_000, 1.0),
+        )
+        val spans = listOf(0L to day, day to 2 * day, 2 * day to 3 * day)
+        val days = AutonomicLoad.days(samples, spans)
+        assertEquals(3, days.size)
+        assertEquals(1.2, days[0].median!!, 1e-9)
+        assertEquals(1.0, days[1].median!!, 1e-9)
+        assertNull(days[2].median)
+    }
 }
